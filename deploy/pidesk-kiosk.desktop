@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=PiDesk kiosk
+Comment=Full-screen PiDesk dashboard
+Exec=sh -c '$HOME/.local/bin/pidesk-kiosk'
+X-GNOME-Autostart-enabled=true

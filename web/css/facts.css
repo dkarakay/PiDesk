@@ -1,0 +1,31 @@
+/* --- facts screen --------------------------------------------------------- */
+.fx-otd   { grid-column: 1 / 8;  grid-row: 1 / 4; }
+.fx-ai    { grid-column: 8 / 13; grid-row: 1 / 4; }
+.fx-place { grid-row: 4 / 7; }
+#fx-country { grid-column: 1 / 7; }
+#fx-state   { grid-column: 7 / 13; }
+.facts.no-ai .fx-otd { grid-column: 1 / 13; }
+.facts.no-ai .fx-ai  { display: none; }
+
+.fx-row { display: flex; gap: 14px; min-height: 0; flex: 1; }
+/* text is shrunk by facts.js until it fits whole (no "…") */
+.fx-text { font: 400 19px/1.3 var(--sans); overflow: hidden; flex: 1; min-height: 0; }
+.fx-otd .fx-row { overflow: hidden; }
+.fx-sfact { font: 400 14px/1.3 var(--sans); color: var(--muted); margin-top: 4px; overflow: hidden; }
+.fx-title { font: 600 21px/1.2 var(--sans); margin-bottom: 6px; color: var(--accent); }
+.fx-img { flex: none; width: 128px; height: 128px; border-radius: 10px; background: var(--line) center / cover no-repeat; }
+.fx-img:empty:not([style*="url"]) { display: none; }
+.fx-flag { flex: none; width: 112px; height: 76px; border-radius: 6px; background: center / contain no-repeat; }
+.fx-body { display: flex; flex-direction: column; min-width: 0; gap: 2px; overflow: hidden; }
+.fx-name { font: 600 23px/1.1 var(--sans); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; flex: none; }
+.fx-name.long { font-size: 19px; }
+.fx-nick { font: 400 16px var(--sans); color: var(--muted); font-style: italic; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fx-dl { display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; margin-top: 4px; font-size: 16px; }
+.fx-dl dt { color: var(--muted); }
+.fx-dl dd { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.2; }
+
+/* where it is (larger screens only; the Pi keeps the flag) */
+.fx-side { flex: none; display: flex; flex-direction: column; gap: 8px; }
+.fx-map { display: none; }
+html.remote .fx-map { display: block; width: 112px; flex: 1; min-height: 70px; background: center / contain no-repeat; }
+html.remote .fx-map:not([style*="url"]) { display: none; }

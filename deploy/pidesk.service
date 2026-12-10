@@ -1,0 +1,19 @@
+# systemd *user* unit: ~/.config/systemd/user/pidesk.service
+[Unit]
+Description=PiDesk display server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=%h/.local/bin/pidesk -config %h/.config/pidesk/config.toml -secrets %h/.config/pidesk/secrets.toml -state %h/.local/state/pidesk
+Restart=always
+# The Pi keeps no journal for user services, so log to a file (make logs).
+StandardOutput=append:%h/.local/state/pidesk/pidesk.log
+StandardError=append:%h/.local/state/pidesk/pidesk.log
+RestartSec=3
+# Keep it small and polite on a 1 GB Pi
+MemoryMax=150M
+Nice=5
+
+[Install]
+WantedBy=default.target

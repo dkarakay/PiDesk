@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PiDesk</title>
+<!-- installable as an app (phone "Add to Home screen", Chrome/Edge "Install") -->
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#17171c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/screens.css">
+<link rel="stylesheet" href="css/weather-news.css">
+<link rel="stylesheet" href="css/photos.css">
+<link rel="stylesheet" href="css/facts.css">
+<link rel="stylesheet" href="css/briefing.css">
+<link rel="stylesheet" href="css/turkey.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+
+<!-- Screen 1: dashboard -->
+<main class="screen grid" data-screen="dashboard">
+  <section class="card clock">
+    <div class="label" id="clock-label">&nbsp;</div>
+    <div class="time num"><span id="hm">--:--</span><span class="sec" id="sec"></span></div>
+    <div class="date" id="date">&nbsp;</div>
+    <div class="zones" id="zones"></div>
+  </section>
+
+  <section class="card weather" id="weather">
+    <div class="label" id="weather-label">Weather</div>
+    <div class="wnow">
+      <svg class="icon" id="w-icon" viewBox="0 0 64 64"></svg>
+      <div class="wtemp num"><span id="w-temp"></span><sup id="w-unit"></sup></div>
+      <div class="wdesc"><span class="main" id="w-text">Loading…</span><small id="w-hilo"></small><small id="w-wind"></small></div>
+    </div>
+    <div class="fc" id="w-days"></div>
+  </section>
+
+  <section class="card agenda cal-card" id="today-card">
+    <div class="label">Today</div>
+    <div class="evlist" id="today"></div>
+  </section>
+
+  <section class="card tasks cal-card" id="next-card">
+    <div class="label">Coming up</div>
+    <div class="cd-list" id="cd-list"></div>
+    <div class="evlist" id="next"></div>
+  </section>
+
+  <section class="card mini" id="mini-card">
+    <div class="mini-ph" id="mini-a"></div>
+    <div class="mini-ph" id="mini-b"></div>
+    <p class="placeholder" id="mini-msg">Add a Google Photos album link to secrets.toml</p>
+  </section>
+</main>
+
+<!-- Screen: today's briefing (Gemini summary of the news + weather + calendar) -->
+<main class="screen grid briefing" data-screen="briefing">
+  <section class="card bf-me">
+    <div class="label" id="bf-date">Today</div>
+    <div class="bf-wx"><svg class="icon" id="bf-wx-icon" viewBox="0 0 64 64"></svg>
+      <div><b id="bf-wx-temp"></b><span id="bf-wx"></span></div></div>
+    <div class="bf-sub">Your day</div>
+    <div class="bf-evs" id="bf-today"></div>
+    <div class="bf-sub" id="bf-tmr-label">Tomorrow</div>
+    <div class="bf-evs" id="bf-tmr"></div>
+    <div class="bf-quiz" id="bf-quiz" hidden>
+      <div class="bf-sub">Quiz of the day</div>
+      <p class="qz-q" id="qz-q"></p>
+      <ol class="qz-o" id="qz-o"></ol>
+      <p class="qz-x" id="qz-x"></p>
+    </div>
+  </section>
+  <section class="card bf" id="bf-card">
+    <div class="bf-head"><div class="label">The news</div><span class="bf-upd" id="bf-upd"></span></div>
+    <p class="bf-over" id="bf-over"></p>
+    <ol class="bf-list" id="bf-list"></ol>
+  </section>
+</main>
+
+<!-- Screen: Türkiye — lira rates, Istanbul, holidays, Turkish news -->
+<main class="screen grid turkey" data-screen="turkey">
+  <section class="card tr-city">
+    <div class="label" lang="tr">İstanbul</div>
+    <div class="tr-now">
+      <div class="tr-time num" id="tr-time">--:--</div>
+      <div class="tr-wx"><svg class="icon" id="tr-wx-icon" viewBox="0 0 64 64"></svg><b id="tr-temp"></b><span id="tr-wx"></span></div>
+    </div>
+    <div class="tr-days" id="tr-days"></div>
+  </section>
+  <section class="card tr-fx">
+    <div class="label">Döviz</div>
+    <div class="tr-rates">
+      <div class="tr-rate"><span>USD</span><b class="num" id="tr-usd">—</b><em id="tr-usd-ch"></em></div>
+      <div class="tr-rate"><span>EUR</span><b class="num" id="tr-eur">—</b></div>
+      <div class="tr-rate tr-x"><span>EUR/USD</span><b class="num" id="tr-eurusd">—</b></div>
+    </div>
+    <svg class="tr-spark" id="tr-spark" viewBox="0 0 300 60" preserveAspectRatio="none"></svg>
+    <div class="tr-src" id="tr-src"></div>
+  </section>
+  <section class="card tr-news">
+    <div class="label">Gündem</div>
+    <ol class="tr-list" id="tr-news"></ol>
+  </section>
+  <section class="card tr-photo" id="tr-photo">
+    <div class="tr-ph" id="tr-ph"></div>
+    <div class="tr-cap"><b id="tr-place"></b><span id="tr-region"></span></div>
+  </section>
+  <section class="card tr-hol">
+    <div class="label">Tatiller</div>
+    <div class="tr-hols" id="tr-hols"></div>
+  </section>
+</main>
+
+<!-- Screen: full weather -->
+<main class="screen grid" data-screen="weather">
+  <section class="card wx-now weather-card">
+    <div class="label" id="wx-label">Weather</div>
+    <div class="wx-main">
+      <svg class="icon wx-icon" id="wx-icon" viewBox="0 0 64 64"></svg>
+      <div class="wx-temp num"><span id="wx-temp"></span><sup id="wx-unit"></sup></div>
+      <div class="wx-text"><b id="wx-cond"></b><span id="wx-hilo"></span></div>
+    </div>
+  </section>
+  <section class="card wx-details weather-card">
+    <div class="label">Details</div>
+    <dl class="wx-dl" id="wx-dl"></dl>
+  </section>
+  <section class="card wx-hours weather-card">
+    <div class="label">Next 12 hours</div>
+    <div class="wx-hrow" id="wx-hours"></div>
+  </section>
+  <section class="card wx-days weather-card">
+    <div class="wx-drow" id="wx-days"></div>
+  </section>
+</main>
+
+<!-- Screen: news, one topic at a time -->
+<main class="screen" data-screen="news">
+  <section class="card news" id="news-card">
+    <div class="news-head">
+      <div class="label" id="news-topic">News</div>
+      <div class="news-tabs" id="news-tabs"></div>
+    </div>
+    <ol class="news-list" id="news-list"></ol>
+  </section>
+</main>
+
+<!-- Screen: photos (Google Photos shared albums) -->
+<main class="screen photos" data-screen="photos">
+  <div class="ph" id="ph-a"></div>
+  <div class="ph" id="ph-b"></div>
+  <div class="ph-shade"></div>
+  <div class="ph-info">
+    <div class="ph-clock" id="ph-clock"></div>
+    <div class="ph-side">
+      <div class="ph-wx"><svg class="icon" id="ph-wx-icon" viewBox="0 0 64 64"></svg><span id="ph-wx"></span></div>
+      <div class="ph-date" id="ph-date"></div>
+    </div>
+  </div>
+</main>
+
+<!-- Screen: facts (on this day, a country, a US state, Gemini "did you know") -->
+<main class="screen grid facts" data-screen="facts">
+  <section class="card fx-otd" id="fx-otd">
+    <div class="label" id="fx-otd-label">On this day</div>
+    <div class="fx-row">
+      <div class="fx-img" id="fx-otd-img"></div>
+      <p class="fx-text" id="fx-otd-text"></p>
+    </div>
+  </section>
+  <section class="card fx-ai" id="fx-ai">
+    <div class="label" id="fx-ai-label">Did you know?</div>
+    <b class="fx-title" id="fx-ai-title"></b>
+    <p class="fx-text" id="fx-ai-text"></p>
+  </section>
+  <section class="card fx-place" id="fx-country">
+    <div class="label">Country</div>
+    <div class="fx-row">
+      <div class="fx-side"><div class="fx-flag" id="fx-c-flag"></div><div class="fx-map" id="fx-c-map"></div></div>
+      <div class="fx-body">
+        <b class="fx-name" id="fx-c-name"></b>
+        <dl class="fx-dl" id="fx-c-dl"></dl>
+      </div>
+    </div>
+  </section>
+  <section class="card fx-place" id="fx-state">
+    <div class="label">US state</div>
+    <div class="fx-row">
+      <div class="fx-side"><div class="fx-flag" id="fx-s-img"></div><div class="fx-map" id="fx-s-map"></div></div>
+      <div class="fx-body">
+        <b class="fx-name" id="fx-s-name"></b>
+        <span class="fx-nick" id="fx-s-nick"></span>
+        <dl class="fx-dl" id="fx-s-dl"></dl>
+        <p class="fx-sfact" id="fx-s-fact"></p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Screen 2: the week ahead -->
+<main class="screen" data-screen="calendar">
+  <section class="card week cal-card" id="week-card">
+    <div class="week-head">
+      <div class="label">This week</div>
+      <div class="week-now num" id="week-now"></div>
+    </div>
+    <div class="week-days" id="week"></div>
+  </section>
+</main>
+
+<div class="stats" id="stats" hidden></div>
+<!-- Dock: screen navigation + tools, always on the right edge -->
+<div class="nightclock" id="nightclock" hidden>
+  <div class="nc-time num" id="nc-time"></div>
+  <div class="nc-line" id="nc-line"></div>
+</div>
+<!-- TV / web: a ticker along the bottom of every screen (headlines, rates, scores) -->
+<div class="scores" id="scores" hidden><div class="sc-track" id="sc-track"></div></div>
+<div class="alert-stack">
+  <div class="pi-alert" id="pi-alert" hidden></div>
+  <div class="wx-alert" id="wx-alert" hidden><b id="wx-alert-ev"></b><span id="wx-alert-txt"></span></div>
+</div>
+<nav class="dock" id="dock">
+  <button class="dk big" id="prevbtn" aria-label="Previous screen">
+    <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+  </button>
+  <div class="dots" id="dots"></div>
+  <button class="dk big" id="nextbtn" aria-label="Next screen">
+    <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>
+  </button>
+  <span class="dk-gap"></span>
+  <button class="dk" id="homebtn" aria-label="Home">
+    <svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/></svg>
+  </button>
+  <button class="dk" id="morebtn" aria-label="More">
+    <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
+  </button>
+</nav>
+<!-- Tools, opened with ⋯ -->
+<div class="tools" id="tools" hidden>
+  <button class="tl" id="pcbtn" hidden><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span id="pclabel">Wake PC</span></button>
+  <button class="tl" id="sleepbtn"><svg viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg>Screen off</button>
+  <button class="tl" id="nightnow"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><span id="nightnowlabel">Night mode now</span></button>
+  <button class="tl" id="brightbtn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span id="brightlabel">Brightness</span></button>
+  <button class="tl" id="nightstyle"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7"/><path d="M12 9v4l2.5 2"/></svg><span id="nightstylelabel">Night clock</span></button>
+  <button class="tl" id="closebtn" hidden><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 10l6 6M15 10l-6 6"/></svg>Close display</button>
+  <button class="tl" id="themebtn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" class="half"/></svg>Light / dark</button>
+  <button class="tl" id="statsbtn"><svg viewBox="0 0 24 24"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg>Power details</button>
+  <button class="tl" id="refresh"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg>Refresh</button>
+</div>
+<div class="mode" id="mode"></div>
+</body>
+</html>

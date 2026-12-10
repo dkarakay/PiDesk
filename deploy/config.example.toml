@@ -1,0 +1,118 @@
+# PiDesk configuration — copied to ~/.config/pidesk/config.toml on the Pi by `make deploy`
+# (only if that file does not exist yet, so your edits on the Pi are kept).
+
+listen = "127.0.0.1:8080"
+units  = "imperial"            # "imperial" = °F + mph, "metric" = °C + km/h
+
+
+# The Pi's own screen rotates through only these (the rest stay reachable
+# with ‹ ›). TVs and browsers use the full [[screens]] list below.
+pi_screens = ["dashboard", "briefing", "photos"]
+
+[location]
+name      = "Tucson"
+latitude  = 32.2226
+longitude = -110.9747
+timezone  = "America/Phoenix"
+
+# Extra clocks under the main one
+[[clocks]]
+label    = "Istanbul"
+timezone = "Europe/Istanbul"
+
+[display]
+theme        = "auto"           # auto (light from sunrise to sunset) | light | dark | demo
+show_seconds = true
+# show_stats  = true            # test overlay: power, temperature, CPU, memory
+brightness_day   = 100          # % from sunrise to sunset
+brightness_night = 50           # % in the evening (and when woken at night)
+off_from         = "23:30"      # backlight off from…
+off_until        = "07:00"      # …until (set both the same to never turn off)
+wake_for         = "10s"        # a touch at night turns it on for this long (each touch: again)
+night_clock      = 5            # % : at night show a big dim clock instead (0 = screen off)
+
+[weather]
+refresh = "30m"
+
+[calendar]
+refresh    = "10m"
+days_ahead = 14
+
+# Screens, in ‹ › order. seconds > 0: takes part in the automatic rotation
+# for that long. seconds = 0: on demand only (‹ › buttons); after a minute
+# without a touch the rotation resumes. Known screens: dashboard, photos (needs
+# an album link in secrets.toml), facts, weather, calendar (needs a calendar link), news.
+[[screens]]
+name    = "dashboard"
+seconds = 60
+
+[[screens]]
+name    = "briefing"
+seconds = 60      # Gemini summary of the news + weather + calendar (needs a Gemini key)
+
+[[screens]]
+name    = "photos"
+seconds = 90
+
+[[screens]]
+name    = "facts"
+seconds = 30      # on this day, a country, a US state, + a Gemini fact
+
+[[screens]]
+name    = "weather"
+seconds = 0
+
+[[screens]]
+name    = "calendar"
+seconds = 0
+
+[[screens]]
+name    = "turkey"
+seconds = 30      # Türkiye: lira rates, Istanbul, holidays, Turkish news, a photo
+
+[[screens]]
+name    = "news"
+seconds = 0       # while shown, the topic changes every 15 s
+
+[briefing]
+refresh = "1h"    # rewritten only when the news changed
+
+[facts]
+refresh      = "12h"    # a new set twice a day
+gemini_model = "auto"   # newest Gemini Flash model; needs [gemini] api_key in secrets.toml
+# topics = ["cinema", "world history", "geography", "science", "space"]
+
+[photos]
+refresh = "24h"   # re-read the album(s) (↻ also does it): new photos are saved and kept for good
+seconds = 10      # per photo
+
+[news]
+refresh   = "30m"
+per_topic = 10
+max_age   = "72h"
+# Leave out [[news.topics]] to use the built-in list (Türkiye, Tucson, UArizona, World,
+# Tech, Sports, Fenerbahçe, Film). Writing any [[news.topics]] replaces it. Example:
+#
+# [[news.topics]]
+# name   = "Fenerbahçe"
+# search = ["Fenerbahçe"]        # keywords → Google News search
+# lang   = "tr"                  # "tr" = Turkish results, default "en"
+#
+# [[news.topics]]
+# name  = "Tech"
+# feeds = ["https://hnrss.org/frontpage", "https://feeds.arstechnica.com/arstechnica/index"]
+
+# A computer to wake from the ⋯ menu (Wake-on-LAN). ip is optional: with it,
+# the menu also shows whether the PC is on.
+# [pc]
+# name      = "PC"
+# mac       = "04-7C-16-E6-76-08"
+# ip        = "192.168.0.152"
+# broadcast = "192.168.0.255"
+
+# Screen off while your phone is away from the home Wi-Fi (on again when it
+# is back). iPhone: Settings → Wi-Fi → (i) next to your network → Wi-Fi
+# Address, with "Private Wi-Fi Address" set to Fixed (not Rotating).
+# [presence]
+# phone_mac  = "AA:BB:CC:DD:EE:FF"
+# away_after = "20m"

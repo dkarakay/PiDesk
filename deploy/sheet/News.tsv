@@ -1,0 +1,32 @@
+Category	Search words or feed link	Language	Skip words
+Türkiye	https://feeds.bbci.co.uk/turkce/rss.xml	tr
+Türkiye	https://www.ntv.com.tr/gundem.rss	tr
+Tucson	https://tucson.com/search/?f=rss&t=article&c=news/local&l=25&s=start_time&sd=desc
+Tucson	Tucson
+World	https://feeds.bbci.co.uk/news/world/rss.xml
+World	https://feeds.npr.org/1001/rss.xml
+Trending	https://news.google.com/rss?hl=en-US&gl=US&ceid=US:en
+Tech	https://hnrss.org/frontpage
+Tech	https://feeds.arstechnica.com/arstechnica/index
+Tech	https://www.theverge.com/rss/index.xml
+Science & Space	https://www.sciencedaily.com/rss/top/science.xml
+Science & Space	https://www.space.com/feeds/all
+Science & Space	https://www.nasa.gov/news-release/feed/
+Business & Health	https://feeds.npr.org/1006/rss.xml
+Business & Health	https://feeds.npr.org/1128/rss.xml
+Sports	https://www.espn.com/espn/rss/soccer/news
+Sports	Champions League
+Sports	https://www.espn.com/espn/rss/nba/news
+Sports	https://www.espn.com/espn/rss/tennis/news
+Sports	https://www.formula1.com/en/latest/all.xml
+Entertainment	https://variety.com/feed/		Bollywood, Tollywood, Hindi film, Telugu, Tamil film
+Entertainment	https://deadline.com/feed/
+Entertainment	https://www.beyazperde.com/rss/haberler.xml
+Entertainment	https://www.oscarboy.com/feed/
+Entertainment	https://www.billboard.com/feed/
+Entertainment	https://www.rollingstone.com/music/music-news/feed/
+Entertainment	https://www.polygon.com/rss/index.xml
+Fenerbahçe	Fenerbahçe	tr
+UArizona	https://news.arizona.edu/rss.xml
+UArizona	https://www.wildcat.arizona.edu/feed/
+UArizona	University of Arizona

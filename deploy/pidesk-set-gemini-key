@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Save a Gemini API key in PiDesk's secrets file and restart PiDesk.
+
+Run on the Pi (the key is typed at a hidden prompt: not shown, not in history):
+    ssh -t pi .local/bin/pidesk-set-gemini-key
+"""
+import getpass
+import json
+import os
+import subprocess
+import sys
+import tomllib
+import urllib.error
+import urllib.request
+
+path = os.path.expanduser("~/.config/pidesk/secrets.toml")
+key = getpass.getpass("Gemini API key (hidden): ").strip()
+if len(key) < 20 or any(c in key for c in '"\\ \n'):
+    sys.exit("That does not look like an API key. Nothing changed.")
+
+# Check the key with Google before saving it.
+req = urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200",
+                             headers={"x-goog-api-key": key})
+try:
+    models = json.load(urllib.request.urlopen(req, timeout=20)).get("models", [])
+    flash = sorted(m["name"].removeprefix("models/") for m in models if "flash" in m["name"])
+    print(f"Key works. {len(flash)} Flash models available, e.g. {', '.join(flash[:4])}")
+except urllib.error.HTTPError as e:
+    sys.exit(f"Google refused this key (HTTP {e.code}). Nothing changed.")
+except OSError as e:
+    sys.exit(f"Could not reach Google ({e}). Nothing changed.")
+
+text = open(path).read() if os.path.exists(path) else ""
+before = tomllib.loads(text)
+lines = text.splitlines()
+line = f'api_key = "{key}"'
+if "gemini" in before:
+    start = lines.index("[gemini]")
+    for i in range(start + 1, len(lines)):
+        if lines[i].startswith("["):
+            lines.insert(i, line)
+            break
+        if lines[i].replace(" ", "").startswith("api_key="):
+            lines[i] = line
+            break
+    else:
+        lines.append(line)
+else:
+    lines += ["", "[gemini]", line]
+
+new = "\n".join(lines).rstrip("\n") + "\n"
+after = tomllib.loads(new)  # never write a broken file
+assert after["gemini"]["api_key"] == key
+for section in before:  # everything else unchanged
+    if section != "gemini":
+        assert after[section] == before[section], section
+tmp = path + ".tmp"
+with open(tmp, "w") as f:
+    f.write(new)
+os.chmod(tmp, 0o600)
+os.replace(tmp, path)
+print("Saved. Restarting PiDesk…")
+subprocess.run(["systemctl", "--user", "restart", "pidesk"], check=False)

@@ -1,0 +1,29 @@
+/* --- photos screen ------------------------------------------------------- */
+.photos { background: #000; }
+/* a slide is one photo, or two portrait photos side by side */
+.photos .ph { position: absolute; inset: 0; display: flex; gap: 4px; opacity: 0; transition: opacity 1.2s ease; }
+.photos .ph.on { opacity: 1; }
+.photos .ph img { flex: 1; min-width: 0; height: 100%; object-fit: cover; }
+.photos .ph img.fit { object-fit: contain; }
+/* clock + weather over the photo; a static dark gradient keeps it readable */
+.ph-shade { position: absolute; left: 0; right: 0; bottom: 0; height: 130px; pointer-events: none;
+  background: linear-gradient(to top, rgba(0,0,0,.62), rgba(0,0,0,0)); }
+.ph-info { position: absolute; left: 20px; bottom: 14px; display: flex; align-items: flex-end; gap: 16px;
+  color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,.7); }
+.ph-clock { font: 400 64px/0.9 var(--num); letter-spacing: -0.03em; }
+.ph-side { display: flex; flex-direction: column; gap: 4px; padding-bottom: 4px; }
+.ph-wx { display: flex; align-items: center; gap: 6px; font: 500 22px var(--sans); }
+.ph-wx svg { width: 30px; height: 30px; stroke: #fff; }
+.ph-wx svg * { stroke: #fff; }
+.ph-date { font: 400 17px var(--sans); opacity: .85; }
+
+/* --- small photo on the dashboard (bottom right) ------------------------ */
+.mini { grid-column: 1 / 4; grid-row: 4 / 7; position: relative; padding: 0; justify-content: center; }
+.mini .placeholder { padding: 12px; font-size: 15px; }
+.mini-ph { position: absolute; inset: 0; background: center / cover no-repeat; opacity: 0; transition: opacity 1.2s ease; }
+.mini-ph.on { opacity: 1; }
+.mini.has-photos .placeholder { display: none; }
+
+.ph-taken { position: absolute; top: 12px; right: 14px; padding: 3px 10px; border-radius: 8px;
+  background: rgba(0,0,0,.45); color: #fff; font: 500 14px var(--num); }
+html.tv .ph-taken { font-size: 16px; }

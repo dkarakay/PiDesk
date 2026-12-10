@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=PiDesk
+Comment=Open the PiDesk display again
+Exec=sh -c 'rm -f "$HOME/.local/state/pidesk/kiosk-closed"'
+Icon=preferences-desktop-display
+Terminal=false

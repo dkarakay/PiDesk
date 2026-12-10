@@ -1,0 +1,35 @@
+# Third-party projects cloned for research (each has its own .git; ~2 GB)
+references/
+
+# Secrets and local config — never commit
+secrets.toml
+*.secret
+.env
+.env.*
+!.env.example
+**/oauth-token*.json
+
+# Build output
+/bin/
+/dist/
+*.exe
+
+# Runtime state / caches
+.cache/
+state/
+*.log
+
+# Tooling
+node_modules/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# local outputs
+pi-screen.png
+pidesk-history.csv
+firetv/build/
+firetv/PiDesk.apk
+firetv/*.idsig
+firetv/pidesk.keystore

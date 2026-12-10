@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""Give PiDesk a link, saved in its secrets file, then restart PiDesk:
+  - a Google Photos shared-album link      → added to [photos] albums
+  - a Google Sheet link (settings sheet)   → [sheet] url   (tabs Albums, News)
+  - an Apps Script web app link (Logs tab) → [sheet] log_url
+
+Run on the Pi (the link is typed at a prompt, so it stays out of shell history):
+    ssh -t pi .local/bin/pidesk-add-album
+"""
+import os
+import subprocess
+import sys
+import tomllib
+
+path = os.path.expanduser("~/.config/pidesk/secrets.toml")
+link = input("Album link, Google Sheet link, or Apps Script (Logs) link: ").strip()
+if not link.startswith("https://"):
+    sys.exit("That does not look like a link (should start with https://). Nothing changed.")
+
+text = open(path).read() if os.path.exists(path) else ""
+data = tomllib.loads(text)
+
+def q(s):
+    return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+if link.startswith("https://docs.google.com/spreadsheets/"):
+    section, key, value, line = "sheet", "url", link, f"url = {q(link)}"
+    done = "Sheet saved."
+elif link.startswith("https://script.google.com/macros/s/"):
+    section, key, value, line = "sheet", "log_url", link, f"log_url = {q(link)}"
+    done = "Logs link saved."
+else:
+    albums = data.get("photos", {}).get("albums", [])
+    if link in albums:
+        sys.exit(f"Already there. {len(albums)} album(s).")
+    albums = albums + [link]
+    section, key, value = "photos", "albums", albums
+    line = "albums = [" + ", ".join(q(a) for a in albums) + "]"
+    done = f"Added. {len(albums)} album(s)."
+
+if data.get(section, {}).get(key) == value:
+    sys.exit("Already set. Nothing changed.")
+
+lines = text.splitlines()
+if section in data:
+    # Replace that key's line inside the section (one line, as this script
+    # writes it), or add it at the end of the section.
+    start = lines.index(f"[{section}]")
+    end = len(lines)
+    for i in range(start + 1, len(lines)):
+        if lines[i].startswith("["):
+            end = i
+            break
+    for i in range(start + 1, end):
+        if lines[i].replace(" ", "").startswith(key + "="):
+            lines[i] = line
+            break
+    else:
+        while end > start + 1 and lines[end - 1].strip() == "":
+            end -= 1
+        lines.insert(end, line)
+else:
+    lines += ["", f"[{section}]", line]
+
+new = "\n".join(lines).rstrip("\n") + "\n"
+check = tomllib.loads(new)  # never write a broken file
+assert check[section][key] == value
+for s in data:  # everything else unchanged
+    if isinstance(data[s], dict):
+        for k in data[s]:
+            if (s, k) != (section, key):
+                assert check[s][k] == data[s][k], (s, k)
+    else:
+        assert check[s] == data[s], s
+tmp = path + ".tmp"
+with open(tmp, "w") as f:
+    f.write(new)
+os.chmod(tmp, 0o600)
+os.replace(tmp, path)
+print(done, "Restarting PiDesk…")
+subprocess.run(["systemctl", "--user", "restart", "pidesk"], check=False)

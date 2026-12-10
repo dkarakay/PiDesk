@@ -1,0 +1,109 @@
+/* Until the first theme is applied, nothing animates (no dark→light flash). */
+html:not(.ready) *, html:not(.ready) *::before { transition: none !important; }
+
+/* Screen rotation + calendar views */
+
+.screen { position: fixed; left: 0; top: 0; width: calc(var(--W) - var(--dock)); height: calc(var(--H) - var(--tk, 0px)); opacity: 0; visibility: hidden;
+          transition: opacity 0.9s ease, visibility 0s linear 0.9s; }
+.screen.active { opacity: 1; visibility: visible; transition: opacity 0.9s ease, visibility 0s; }
+.screen:not(.grid) { padding: 8px; display: flex; }
+
+/* --- event lists (dashboard cards) ------------------------------------- */
+.evlist { display: flex; flex-direction: column; min-height: 0; flex: 1; overflow: hidden; }
+.evlist .ev { grid-template-columns: 72px 1fr; }
+.ev .n { min-width: 0; }
+.ev .cal { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; vertical-align: middle; background: var(--accent); }
+.ev.past { opacity: .45; }
+.ev.now .t { color: var(--text); }
+.ev .t.allday { font-family: var(--sans); font-size: 14px; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+.next-day { font: 600 14px/1 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 6px 0 2px; }
+.next-day:first-child { margin-top: 0; }
+.more { color: var(--muted); font-size: 17px; margin-top: 4px; }
+
+/* --- week screen ------------------------------------------------------- */
+.week { flex: 1; padding: 14px 18px; }
+.week-head { display: flex; justify-content: space-between; align-items: baseline; }
+.week-now { font: 400 22px var(--num); color: var(--muted); }
+.week-days { flex: 1; min-height: 0; column-count: 2; column-gap: 28px; column-fill: auto; }
+.wd { break-inside: avoid; margin-bottom: 12px; }
+.wd-h { display: flex; align-items: baseline; gap: 10px; border-bottom: 1px solid var(--line); padding-bottom: 4px; margin-bottom: 4px; }
+.wd-h b { font: 600 20px var(--sans); }
+.wd-h span { font: 400 17px var(--num); color: var(--muted); }
+.wd.today .wd-h b { color: var(--accent); }
+.wd .ev { grid-template-columns: 66px 1fr; padding: 2px 0; }
+.wd .ev .t { font-size: 18px; }
+.wd .ev .t.allday { font-size: 13px; }
+.wd .ev .n { font-size: 19px; }
+.wd .free { color: var(--muted); font-size: 17px; padding: 2px 0; }
+
+/* backlight off: hide the UI too, so nothing glows through and the GPU idles */
+body.asleep .screen, body.asleep .dock { opacity: 0 !important; }
+
+/* test overlay (display.show_stats) */
+.stats { position: fixed; left: 8px; bottom: 6px; z-index: 50; padding: 3px 8px; border-radius: 6px;
+  font: 500 12px/1.35 var(--num); background: rgba(0,0,0,.72); color: #ddd; pointer-events: none; white-space: pre; }
+.stats b.bad { color: #ff6b6b; } .stats b.ok { color: #7fd17f; }
+
+
+/* --- dock: right edge, screen navigation + tools ------------------------- */
+:root { --dock: 64px; }
+.dock { position: fixed; right: 0; top: 0; width: var(--dock); height: var(--H); z-index: 40;
+  display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 8px 8px 0; }
+.dk { width: 56px; height: 50px; border: 1px solid var(--line); border-radius: 12px; background: var(--card);
+  padding: 12px; flex: none; display: grid; place-items: center; }
+.dk.big { height: 112px; }
+.dk svg { width: 26px; height: 26px; fill: none; stroke: var(--muted); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.dk.big svg { width: 34px; height: 34px; stroke: var(--text); stroke-width: 2.6; }
+.dk:active { background: var(--line); }
+/* highlighted with the TV remote / keyboard */
+.dk.kfocus, .tl.kfocus { outline: 3px solid var(--accent); outline-offset: -3px; background: var(--line); }
+.tl.on svg { stroke: var(--accent); }
+.dk#morebtn svg circle { fill: var(--muted); stroke: none; }
+.tl.spin svg { animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.dk-gap { flex: 1; }
+.themebtn .half, #themebtn .half { fill: var(--muted); stroke: none; }
+/* which screen: small vertical dots between the arrows */
+.dots { display: flex; flex-direction: column; gap: 7px; padding: 4px 0; }
+.dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); opacity: .35; transition: opacity .6s; }
+.dots i.on { opacity: 1; background: var(--accent); }
+
+/* Touch screen, not a document: no text selection, no image dragging, no
+   browser panning/zoom, no long-press menu highlight while swiping. */
+html, body, * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+img, svg { -webkit-user-drag: none; user-drag: none; pointer-events: none; }
+html, body { touch-action: none; overscroll-behavior: none; }
+
+/* tools panel, opened with ⋯ (big rows: easy to hit) */
+.tools { position: fixed; right: calc(var(--dock) + 4px); bottom: 8px; z-index: 45; display: flex; flex-direction: column;
+  gap: 6px; padding: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+.tools[hidden] { display: none; }
+.tl { display: flex; align-items: center; gap: 12px; width: 210px; height: 52px; padding: 0 14px; border: 0; border-radius: 10px;
+  background: transparent; color: var(--text); font: 500 19px var(--sans); text-align: left; }
+.tl:active { background: var(--line); }
+.tl.pc-on svg { stroke: #7fd17f; }
+.tl.busy svg { animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .3; } }
+.tl svg { width: 26px; height: 26px; flex: none; fill: none; stroke: var(--muted); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+body.asleep .tools { display: none; }
+
+/* --- opened on a PC / TV: a larger canvas (--W × --H) scaled to the window */
+html.remote { width: 100vw; height: 100vh; overflow: hidden; background: var(--bg); }
+html.remote body { transform-origin: 0 0; cursor: default; }
+
+/* --- TV: the reading pages (news, Today, facts) a little larger ---------- */
+html.tv .news-head .label { font-size: 19px; }
+html.tv .news-tabs { font-size: 15px; }
+html.tv .news-list .h { font-size: 27px; }
+html.tv .news-list .m { font-size: 17px; }
+html.tv .bf-over { font-size: 21px; }
+html.tv .bf-list .tp { font-size: 13px; }
+html.tv .bf-list .hl { font-size: 20px; }
+html.tv .bf-list .sm { font-size: 16px; }
+html.tv .fx-title { font-size: 24px; }
+html.tv .fx-name { font-size: 27px; }
+html.tv .fx-name.long { font-size: 22px; }
+html.tv .fx-nick { font-size: 18px; }
+html.tv .fx-dl { font-size: 18px; }
+html.tv .fx-sfact { font-size: 16px; }
