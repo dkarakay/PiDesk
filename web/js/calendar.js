@@ -53,6 +53,55 @@ function row(e, k, now) {
   return r;
 }
 
+// --- Google Tasks, shown among the events of the day they're due -------------
+let tasks = [];
+let redraw = () => {};
+export function setTasks(env, onChange) { tasks = env?.data?.items || []; if (onChange) redraw = onChange; }
+// Tasks due on day k; today also lists the overdue ones (first).
+function tasksOn(k, today) {
+  return tasks.filter((t) => t.due && (t.due === k || (k === today && t.due < today)))
+    .sort((a, b) => a.due.localeCompare(b.due));
+}
+// A day's rows: all-day events, then tasks, then events by time.
+function dayItems(evs, k, today) {
+  const allDay = evs.filter((e) => e.allDay), timed = evs.filter((e) => !e.allDay);
+  return [...allDay, ...tasksOn(k, today).map((t) => ({ task: t })), ...timed];
+}
+// One task row: a circle to tick off (tap, then tap again within 4 s).
+export function taskRow(t, cls, today) {
+  const r = el("div", cls + " task");
+  const box = el("button", "tk-box");
+  box.setAttribute("aria-label", "Mark done: " + t.title);
+  box.addEventListener("click", (ev) => { ev.stopPropagation(); tapTask(r, t); });
+  const tc = el("span", "t");
+  tc.append(box);
+  const n = el("span", "n", t.title);
+  if (today && t.due && t.due < today) n.append(el("small", "late", "overdue"));
+  r.append(tc, n);
+  return r;
+}
+async function tapTask(row, t) {
+  if (row.classList.contains("busy")) return;
+  if (!row.classList.contains("armed")) { // first tap: ask for a second
+    row.classList.add("armed");
+    setTimeout(() => row.classList.remove("armed"), 4000);
+    return;
+  }
+  row.classList.remove("armed");
+  row.classList.add("busy", "done");
+  try {
+    const res = await fetch("/api/tasks/done", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ list: t.list, id: t.id }) });
+    if (!res.ok) throw new Error();
+    tasks = tasks.filter((x) => x.id !== t.id); // gone right away; the server confirms shortly
+    setTimeout(() => redraw(), 700);
+  } catch {
+    row.classList.remove("busy", "done");
+    row.classList.add("failed");
+    setTimeout(() => row.classList.remove("failed"), 2500);
+  }
+}
+const item = (x, k, now, today) => (x.task ? taskRow(x.task, "ev", today) : row(x, k, now));
+
 function placeholder(text) {
   return el("p", "placeholder", text);
 }
@@ -79,11 +128,11 @@ export function renderCalendar(env, cfg) {
   const today = dayKey(new Date(now));
   const events = a.events;
 
-  // --- Today: hide finished events when the card would overflow.
-  const MAX_TODAY = 4;
-  let todays = events.filter((e) => on(e, today));
-  if (todays.length > MAX_TODAY) todays = todays.filter((e) => e.allDay || now < e.end * 1000);
-  const todayRows = todays.slice(0, MAX_TODAY).map((e) => row(e, today, now));
+  // --- Today: events and tasks; finished events go when the card would overflow.
+  const MAX_TODAY = document.documentElement.classList.contains("remote") ? 6 : 5;
+  let todays = dayItems(events.filter((e) => on(e, today)), today, today);
+  if (todays.length > MAX_TODAY) todays = todays.filter((x) => x.task || x.allDay || now < x.end * 1000);
+  const todayRows = todays.slice(0, MAX_TODAY).map((x) => item(x, today, now, today));
   if (todays.length > MAX_TODAY) todayRows.push(el("div", "more", `+${todays.length - MAX_TODAY} more`));
   $("today").replaceChildren(...(todayRows.length ? todayRows : [placeholder("Nothing scheduled today")]));
 
@@ -94,12 +143,12 @@ export function renderCalendar(env, cfg) {
   let added = 0;
   outer: for (let i = 1; i <= 14; i++) {
     const k = addDays(today, i);
-    const evs = events.filter((e) => on(e, k) && e.day === k); // only events starting that day
+    const evs = dayItems(events.filter((e) => on(e, k) && e.day === k), k, today); // events starting that day + tasks due
     if (!evs.length) continue;
     const head = el("div", "next-day", i === 1 ? "Tomorrow" : f.wdShort.format(keyDate(k)) + " " + f.md.format(keyDate(k)));
     box.append(head);
     for (const [j, e] of evs.entries()) {
-      const r = row(e, k, now);
+      const r = item(e, k, now, today);
       box.append(r);
       if (box.scrollHeight > box.clientHeight + 1) {
         r.remove();
@@ -120,8 +169,8 @@ export function renderCalendar(env, cfg) {
     const h = el("div", "wd-h");
     h.append(el("b", null, dayName(k, today)), el("span", null, f.md.format(keyDate(k))));
     d.append(h);
-    const evs = events.filter((e) => on(e, k));
-    if (evs.length) for (const e of evs.slice(0, 5)) d.append(row(e, k, now));
+    const evs = dayItems(events.filter((e) => on(e, k)), k, today);
+    if (evs.length) for (const e of evs.slice(0, 5)) d.append(item(e, k, now, today));
     else d.append(el("div", "free", "Free"));
     if (evs.length > 5) d.append(el("div", "more", `+${evs.length - 5} more`));
     days.push(d);
@@ -146,9 +195,10 @@ export function todayLine(env) {
 export function dayEvents(env, plus) {
   const a = env?.data;
   if (!a || !f) return null;
-  const k = addDays(dayKey(new Date()), plus);
+  const today = dayKey(new Date());
+  const k = addDays(today, plus);
   const now = Date.now();
-  return a.events.filter((e) => on(e, k)).map((e) => ({
+  return dayItems(a.events.filter((e) => on(e, k)), k, today).map((e) => e.task ? { task: e.task, today } : ({
     time: e.allDay ? "All day" : (e.day < k ? "…" + f.hm.format(new Date(e.end * 1000)) : f.hm.format(new Date(e.start * 1000))),
     title: e.title, color: e.color, past: !e.allDay && now >= e.end * 1000,
   }));

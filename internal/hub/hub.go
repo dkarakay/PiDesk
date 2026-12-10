@@ -280,3 +280,14 @@ func (h *Hub) saveCache(id string) {
 		h.log.Warn("cache rename", "err", err)
 	}
 }
+
+// RefreshOne asks one provider to fetch now (after a change made from the
+// screen, such as ticking off a task).
+func (h *Hub) RefreshOne(id string) {
+	if ch, ok := h.kick[id]; ok {
+		select {
+		case ch <- struct{}{}:
+		default:
+		}
+	}
+}

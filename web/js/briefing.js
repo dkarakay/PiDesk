@@ -2,7 +2,7 @@
 // all worked out on the Pi). Right: one story from each news category, as
 // rewritten by Gemini; each visit moves on to the next story in every category.
 import { icon } from "./icons.js";
-import { dayEvents } from "./calendar.js";
+import { dayEvents, taskRow } from "./calendar.js";
 import { thumb } from "./news.js";
 
 const $ = (id) => document.getElementById(id);
@@ -109,7 +109,8 @@ function evRows(id, evs, emptyText) {
     box.replaceChildren(Object.assign(document.createElement("div"), { className: "bf-none", textContent: emptyText }));
     return;
   }
-  box.replaceChildren(...evs.slice(0, 5).map((e) => {
+  box.replaceChildren(...evs.slice(0, 6).map((e) => {
+    if (e.task) return taskRow(e.task, "bf-ev", e.today);
     const r = document.createElement("div");
     r.className = "bf-ev" + (e.past ? " past" : "");
     const t = Object.assign(document.createElement("span"), { className: "t" + (e.time === "All day" ? " allday" : ""), textContent: e.time });

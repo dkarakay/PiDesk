@@ -36,6 +36,7 @@ import (
 	"pidesk/internal/providers/photos"
 	"pidesk/internal/providers/quiz"
 	"pidesk/internal/providers/scores"
+	"pidesk/internal/providers/tasks"
 	"pidesk/internal/providers/turkey"
 	"pidesk/internal/providers/weather"
 	"pidesk/internal/sheet"
@@ -109,6 +110,11 @@ func main() {
 	}
 	providers = append(providers, &alerts.Provider{Lat: cfg.Location.Latitude, Lon: cfg.Location.Longitude, Every: 5 * time.Minute, Client: client})
 	providers = append(providers, &scores.Provider{Every: 10 * time.Minute, Client: client, Favorites: []string{"Fenerbahce", "Fenerbahçe", "Arizona Wildcats", "Houston Rockets"}})
+	var taskSrc *tasks.Provider
+	if u := cfg.Secrets.Sheet.LogURL; u != "" { // the same Apps Script serves the Logs tab and Google Tasks
+		taskSrc = &tasks.Provider{URL: u, Every: 5 * time.Minute, Client: client}
+		providers = append(providers, taskSrc)
+	}
 	providers = append(providers, &turkey.Provider{Every: time.Hour, Client: client, Dir: *stateDir})
 
 	var hist *history.Log
@@ -135,6 +141,15 @@ func main() {
 				}
 				n, ok := briefing.FromRaw(env.Data)
 				return n, env.FetchedAt, ok
+			},
+			Log: log,
+			Prev: func() (json.RawMessage, bool) {
+				env, ok := h.Snapshot()["briefing"]
+				if !ok || env.Data == nil {
+					return nil, false
+				}
+				b, err := json.Marshal(env.Data)
+				return b, err == nil
 			},
 		})
 		log.Info("briefing enabled")
@@ -211,6 +226,27 @@ func main() {
 	})
 	mux.HandleFunc("GET /api/state", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, stateResponse{Config: publicConfig(cfg), Providers: h.Snapshot(), Display: disp.State(), Version: version})
+	})
+	// Tick off a Google Task from the screen.
+	mux.HandleFunc("POST /api/tasks/done", func(w http.ResponseWriter, r *http.Request) {
+		if taskSrc == nil {
+			http.Error(w, "no tasks script", http.StatusNotFound)
+			return
+		}
+		var t struct{ List, ID string }
+		if err := json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&t); err != nil {
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+		defer cancel()
+		if err := taskSrc.Done(ctx, t.List, t.ID); err != nil {
+			log.Warn("task done", "err", err)
+			http.Error(w, err.Error(), http.StatusBadGateway)
+			return
+		}
+		h.RefreshOne("tasks")
+		writeJSON(w, map[string]bool{"ok": true})
 	})
 	mux.HandleFunc("POST /api/refresh", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]bool{"started": h.Refresh(20 * time.Second)})

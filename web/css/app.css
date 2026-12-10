@@ -74,10 +74,6 @@ svg.icon { flex: none; width: 54px; height: 54px; stroke: var(--accent); fill: n
 
 /* tasks */
 .tasks { grid-column: 9 / 13; grid-row: 4 / 7; }
-.task { display: flex; gap: 10px; align-items: center; font-size: 22px; padding: 4px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.task span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.task i { flex: none; width: 20px; height: 20px; border: 2px solid var(--muted); border-radius: 50%; }
-.task.due i { border-color: var(--accent); }
 
 /* right column: PC + small photo */
 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--bad); }
@@ -144,3 +140,25 @@ html:not(.remote) .tr-list li { padding: 7px 0; }
 .nightclock[hidden] { display: none; }
 .nc-time { font: 400 190px/1 var(--num); letter-spacing: -.02em; }
 .nc-line { font: 400 20px var(--sans); opacity: .75; max-width: 90%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Google Tasks among the events: a circle in the time column */
+.task .t { display: flex; align-items: center; }
+.ev.task .n { font-size: 19px; }
+.wd .ev.task .n { font-size: 17px; }
+.bf-ev.task .n { font-size: 15px; }
+.tk-box { flex: none; width: 17px; height: 17px; border-radius: 50%; border: 2px solid var(--accent); background: none;
+  padding: 0; position: relative; }
+.tk-box::after { content: ""; position: absolute; inset: -10px; } /* bigger touch target */
+.task .late { margin-left: 8px; font: 600 12px var(--sans); letter-spacing: .04em; text-transform: uppercase; color: var(--bad); }
+.task.armed .tk-box { background: color-mix(in srgb, var(--accent) 40%, transparent); }
+.task.armed .n::after { content: "  · tap again"; color: var(--accent); font-size: 13px; }
+.task.done .tk-box { border-color: var(--ok); background: var(--ok); }
+.task.done .n { text-decoration: line-through; opacity: .5; }
+.task.failed .tk-box { border-color: var(--bad); }
+.bf-ev.task .tk-box { width: 14px; height: 14px; }
+.ev.task, .bf-ev.task { align-items: center; }
+/* TV / web: the ticker takes some height; keep the forecast row inside its card */
+html.remote .fc { padding-top: 4px; }
+html.remote .fc div { font-size: 17px; line-height: 1.15; }
+html.remote .fc b { margin-top: 0; font-size: 24px; }
+html.remote .fc em { font-size: 17px; }

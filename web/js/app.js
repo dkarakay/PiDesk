@@ -1,6 +1,6 @@
 // PiDesk dashboard. No framework, no build step: plain ES module.
 import { icon } from "./icons.js";
-import { setupCalendar, renderCalendar, dayEvents } from "./calendar.js";
+import { setupCalendar, renderCalendar, dayEvents, setTasks } from "./calendar.js";
 import { setupWeather, renderWeatherScreen } from "./weather.js";
 import { renderNews, newsShown, newsHidden, newsFromBriefing, newsStep, setupNewsTabs } from "./news.js";
 import { renderFacts } from "./facts.js";
@@ -560,10 +560,14 @@ const renderers = {
   turkey: (env) => { renderTurkey(env); tickerRates(env); },
   alerts: renderAlerts,
   scores: renderScores,
+  tasks: (env) => { setTasks(env, redrawDays); redrawDays(); },
   countdown: renderCountdown,
   health: renderHealth,
   quiz: renderQuiz,
 };
+
+// Tasks sit among the calendar's events: redraw both when either changes.
+function redrawDays() { renderCalendar(providers.calendar, cfg); briefingCalendar(providers.calendar); }
 
 function update(id, env) {
   providers[id] = env;

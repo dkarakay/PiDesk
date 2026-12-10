@@ -65,7 +65,7 @@ html.tv .news-list .th { width: 150px; height: 94px; }
 /* ticker along the bottom (TV / web): screens give up --tk of height */
 .scores { position: fixed; left: 0; top: calc(var(--H) - var(--tk, 0px)); width: calc(var(--W) - var(--dock) - 8px); border-right: 1px solid var(--line); border-top-right-radius: var(--radius); height: var(--tk, 0px); z-index: 30;
   display: flex; align-items: center; overflow: hidden; white-space: nowrap;
-  border-top: 1px solid var(--line); background: var(--card); font: 500 17px var(--num); }
+  border-top: 1px solid var(--line); background: var(--card); font: 500 15px var(--num); }
 .scores[hidden] { display: none; }
 html:not(.remote) .scores { display: none; }
 .sc-track { display: flex; width: max-content; will-change: transform;
@@ -73,7 +73,7 @@ html:not(.remote) .scores { display: none; }
 .sc-run { display: flex; align-items: baseline; gap: 20px; padding-right: 20px; }
 .sc-run > b { font: 700 12px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--accent);
   padding-left: 18px; border-left: 2px solid var(--accent); }
-.sc-hl { font: 500 17px var(--sans); }
+.sc-hl { font: 500 15px var(--sans); }
 .sc-g small { margin-left: 6px; font-size: 12px; color: var(--muted); }
 .sc-g.fav { font-weight: 700; color: var(--accent); }
 .sc-g.live small { color: #e5534b; font-weight: 600; }

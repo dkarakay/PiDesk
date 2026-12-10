@@ -2,7 +2,7 @@
 """Give PiDesk a link, saved in its secrets file, then restart PiDesk:
   - a Google Photos shared-album link      → added to [photos] albums
   - a Google Sheet link (settings sheet)   → [sheet] url   (tabs Albums, News)
-  - an Apps Script web app link (Logs tab) → [sheet] log_url
+  - an Apps Script web app link (Logs tab + Google Tasks) → [sheet] log_url
 
 Run on the Pi (the link is typed at a prompt, so it stays out of shell history):
     ssh -t pi .local/bin/pidesk-add-album
@@ -13,7 +13,7 @@ import sys
 import tomllib
 
 path = os.path.expanduser("~/.config/pidesk/secrets.toml")
-link = input("Album link, Google Sheet link, or Apps Script (Logs) link: ").strip()
+link = input("Album link, Google Sheet link, or Apps Script link (Logs, Tasks): ").strip()
 if not link.startswith("https://"):
     sys.exit("That does not look like a link (should start with https://). Nothing changed.")
 

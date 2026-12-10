@@ -151,7 +151,7 @@ function buildTicker() {
   const root = document.documentElement.style;
   if (!first.childElementCount) { box.hidden = true; track.replaceChildren(); root.setProperty("--tk", "0px"); return; }
   box.hidden = false;
-  root.setProperty("--tk", "38px"); // the screens give up this much height
+  root.setProperty("--tk", "32px"); // the screens give up this much height
   // Two runs side by side; the track slides by the first one's width. When
   // it gets there, the second run is exactly where the first started: drop
   // the first, add the next pass after it, and start over — no jump.

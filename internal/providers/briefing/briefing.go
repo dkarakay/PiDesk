@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sort"
 	"strings"
 	"time"
@@ -43,6 +44,8 @@ type Provider struct {
 	// News returns the latest news payload and when it was fetched.
 	News    func() (news.News, time.Time, bool)
 	History *history.Log
+	Prev    func() (json.RawMessage, bool) // the last briefing (cache), for categories Gemini skips
+	Log     *slog.Logger
 
 	lastKey string
 	last    *Briefing
@@ -57,6 +60,14 @@ func (p *Provider) Fetch(ctx context.Context) (any, error) {
 	n, at, ok := p.News()
 	if !ok || len(n.Topics) == 0 {
 		return nil, errors.New("no news yet")
+	}
+	if p.last == nil && p.Prev != nil { // after a restart: start from the cached briefing
+		if raw, ok := p.Prev(); ok {
+			var b Briefing
+			if json.Unmarshal(raw, &b) == nil && len(b.Topics) > 0 {
+				p.last = &b
+			}
+		}
 	}
 	input := Input(n)
 	key := fmt.Sprintf("%x", sha256.Sum256([]byte(input)))
@@ -117,8 +128,19 @@ No emojis.
 		if strings.TrimSpace(in) == "" {
 			continue
 		}
+		if start > 0 {
+			sleepCtx(ctx, 3*time.Second) // gentle on Gemini's per-minute limit
+		}
 		var got Briefing
-		if err := p.Gemini.JSON(ctx, head+in, schema, 0.3, &got); err != nil {
+		err := p.Gemini.JSON(ctx, head+in, schema, 0.3, &got)
+		if err != nil { // one retry after a pause (rate limits, a busy model)
+			p.logf("briefing: group failed, retrying", "from", part.Topics[0].Name, "err", err)
+			sleepCtx(ctx, 20*time.Second)
+			got = Briefing{}
+			err = p.Gemini.JSON(ctx, head+in, schema, 0.3, &got)
+		}
+		if err != nil {
+			p.logf("briefing: group failed, keeping the previous summaries", "from", part.Topics[0].Name, "err", err)
 			if firstErr == nil {
 				firstErr = err
 			}
@@ -230,4 +252,17 @@ func FromRaw(raw json.RawMessage) (news.News, bool) {
 		return n, false
 	}
 	return n, true
+}
+
+func (p *Provider) logf(msg string, args ...any) {
+	if p.Log != nil {
+		p.Log.Warn(msg, args...)
+	}
+}
+
+func sleepCtx(ctx context.Context, d time.Duration) {
+	select {
+	case <-ctx.Done():
+	case <-time.After(d):
+	}
 }

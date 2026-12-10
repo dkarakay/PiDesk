@@ -11,7 +11,7 @@ build-free HTML/CSS/JS page. The Pi shows that page full-screen in Chromium. It 
 
 | Screen | What's on it |
 |---|---|
-| **Dashboard** | Clock (plus extra time zones), weather, today's events, photo of the day, countdowns |
+| **Dashboard** | Clock (plus extra time zones), weather, today's events, a photo, Google Tasks, countdowns |
 | **Today** | A Gemini-written news briefing, your day and tomorrow, the quiz of the day |
 | **Weather** | Hourly and 7-day forecast, US weather alerts (NWS) |
 | **News** | One page per category from RSS feeds / Google News searches, with pictures |
@@ -113,7 +113,9 @@ Share the sheet as *Anyone with the link → Viewer*, add it with `pidesk-add-al
 | **News** | Category · Search words or feed link · Language (`tr` for Turkish) · Skip words | [`deploy/sheet/News.tsv`](deploy/sheet/News.tsv): paste into cell A1 |
 | **Countdowns** | Event · Date · Every year | [`deploy/sheet/Countdowns.csv`](deploy/sheet/Countdowns.csv) |
 | **Albums** | Photo album links, in any cell | |
-| **Logs** | Filled by PiDesk with everything it generated | [`deploy/sheet-logs.gs`](deploy/sheet-logs.gs) (Apps Script) |
+| **Logs** | Filled by PiDesk with everything it generated | [`deploy/sheet-script.gs`](deploy/sheet-script.gs) (Apps Script) |
+
+**Google Tasks** comes through the same Apps Script, [`deploy/sheet-script.gs`](deploy/sheet-script.gs). Its setup steps are at the top of the file. Open tasks show under *Coming up* and on *Today*, soonest due first. Tap a task's circle twice to mark it done.
 
 In the **News** tab:
 
