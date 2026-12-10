@@ -1,6 +1,6 @@
 # PiDesk — Phase 2: Architecture recommendation
 
-_Draft, 2026-12-08. Based on `docs/comparison.md` and on-device probing of the Pi._
+_Draft, 2026-12-08. Based on `research/comparison.md` and on-device probing of the Pi._
 
 ## Decision
 
@@ -173,7 +173,7 @@ The results will be appended to this document. If the browser is over budget, th
 ### Validation results — Chromium on the real Pi (2026-12-09)
 
 Setup: `chromium` 156 (armhf) from apt, `--kiosk --ozone-platform=wayland`, on top of the normal labwc desktop.
-The page was the static mockup (`design/mockups/dashboard.html`) served by `python3 -m http.server`.
+The page was the static mockup (`research/mockups/dashboard.html`) served by `python3 -m http.server`.
 
 | Scenario | Chromium PSS | CPU (one core) | Available RAM | SoC temp |
 |---|---|---|---|---|

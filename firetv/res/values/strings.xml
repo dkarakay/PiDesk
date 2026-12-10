@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- PiDesk's address on the home network (reserve this IP in the router) -->
-    <string name="pidesk_url">http://192.168.0.217:8080/?remote=1</string>
-</resources>

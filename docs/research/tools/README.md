@@ -1,4 +1,4 @@
-# tools/
+# docs/research/tools/ — scripts used while evaluating the Pi
 
 - `screenshot-800x480.mjs` — renders a URL at exactly 800×480 with Playwright (WSL).
   Needs `npm i playwright && npx playwright install chromium` in a scratch folder.

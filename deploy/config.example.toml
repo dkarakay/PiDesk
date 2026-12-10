@@ -29,7 +29,7 @@ brightness_night = 50           # % in the evening (and when woken at night)
 off_from         = "23:30"      # backlight off from…
 off_until        = "07:00"      # …until (set both the same to never turn off)
 wake_for         = "10s"        # a touch at night turns it on for this long (each touch: again)
-night_clock      = 5            # % : at night show a big dim clock instead (0 = screen off)
+night_clock      = 12           # % : at night show a big dim clock instead (0 = screen off)
 
 [weather]
 refresh = "30m"
@@ -106,9 +106,9 @@ max_age   = "72h"
 # the menu also shows whether the PC is on.
 # [pc]
 # name      = "PC"
-# mac       = "04-7C-16-E6-76-08"
-# ip        = "192.168.0.152"
-# broadcast = "192.168.0.255"
+# mac       = "AA-BB-CC-DD-EE-FF"
+# ip        = "192.168.1.50"
+# broadcast = "192.168.1.255"
 
 # Screen off while your phone is away from the home Wi-Fi (on again when it
 # is back). iPhone: Settings → Wi-Fi → (i) next to your network → Wi-Fi

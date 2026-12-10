@@ -29,7 +29,7 @@ Thumbs.db
 # local outputs
 pi-screen.png
 pidesk-history.csv
-firetv/build/
-firetv/PiDesk.apk
-firetv/*.idsig
-firetv/pidesk.keystore
+tv-app/build/
+tv-app/PiDesk.apk
+tv-app/*.idsig
+tv-app/pidesk.keystore

@@ -2,7 +2,7 @@
 #   make run       run locally on http://127.0.0.1:8090 (web/ served from disk: edit and refresh)
 #   make test      vet + tests
 #   make deploy    cross-compile for the Pi, install and restart it there
-#   make shot      screenshot of the real Pi screen -> pi-screen.png
+#   make shot      screenshot of the real Pi screen -> .cache/pi-screen.png
 #   make logs      follow the server log on the Pi
 #   make status    service, kiosk and memory status on the Pi
 
@@ -43,8 +43,8 @@ deploy: test build-pi
 
 shot:
 	ssh $(PI) 'XDG_RUNTIME_DIR=/run/user/$$(id -u) WAYLAND_DISPLAY=wayland-0 grim /tmp/pidesk-shot.png'
-	scp -q $(PI):/tmp/pidesk-shot.png pi-screen.png
-	@echo "saved pi-screen.png"
+	mkdir -p .cache && scp -q $(PI):/tmp/pidesk-shot.png .cache/pi-screen.png
+	@echo "saved .cache/pi-screen.png"
 
 logs:
 	ssh $(PI) 'tail -n 50 -f ~/.local/state/pidesk/pidesk.log'
@@ -52,6 +52,6 @@ logs:
 status:
 	ssh $(PI) 'sh -c "systemctl --user --no-pager status pidesk | head -5; free -m | sed -n 2p"'
 
-# Copy the log of everything PiDesk generated (facts, briefings…) to ./pidesk-history.csv
+# Copy the log of everything PiDesk generated (facts, briefings…) to .cache/pidesk-history.csv
 history:
-	scp -q $(PI):.local/state/pidesk/history.csv pidesk-history.csv && echo "Saved pidesk-history.csv ($$(wc -l < pidesk-history.csv) lines)"
+	mkdir -p .cache && scp -q $(PI):.local/state/pidesk/history.csv .cache/pidesk-history.csv && echo "Saved .cache/pidesk-history.csv ($$(wc -l < .cache/pidesk-history.csv) lines)"

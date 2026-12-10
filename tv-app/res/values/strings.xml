@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- PiDesk's address: set by build.sh from PIDESK_URL -->
+    <string name="pidesk_url">http://raspberrypi.local:8080/?remote=1</string>
+</resources>
