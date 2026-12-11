@@ -88,7 +88,8 @@ type GeminiSecrets struct {
 }
 
 type Briefing struct {
-	Refresh Duration `toml:"refresh"` // re-written only when the news changed
+	Times   []string `toml:"times"`   // local times a fresh briefing is written, e.g. ["07:00", "18:00"]
+	Refresh Duration `toml:"refresh"` // old setting, no longer used
 }
 
 type Facts struct {
@@ -199,7 +200,7 @@ func Default() Config {
 		},
 		Photos:   Photos{Refresh: Duration{24 * time.Hour}, Seconds: 10},
 		Facts:    Facts{Refresh: Duration{12 * time.Hour}, GeminiModel: "auto"},
-		Briefing: Briefing{Refresh: Duration{1 * time.Hour}},
+		Briefing: Briefing{Times: []string{"07:00", "18:00"}, Refresh: Duration{2 * time.Hour}},
 		Presence: Presence{AwayAfter: Duration{20 * time.Minute}},
 		Screens: []Screen{
 			// Rotating: dashboard ↔ photos. seconds = 0: only via the ‹ › buttons.
@@ -384,8 +385,13 @@ func (c Config) validate() error {
 	if c.Photos.Refresh.Duration < 30*time.Minute {
 		return fmt.Errorf("photos.refresh must be at least 30m")
 	}
-	if c.Briefing.Refresh.Duration < 30*time.Minute {
-		return fmt.Errorf("briefing.refresh must be at least 30m")
+	if len(c.Briefing.Times) == 0 || len(c.Briefing.Times) > 6 {
+		return fmt.Errorf("briefing.times: give 1 to 6 times, e.g. [\"07:00\", \"18:00\"]")
+	}
+	for _, t := range c.Briefing.Times {
+		if _, err := time.Parse("15:04", t); err != nil {
+			return fmt.Errorf("briefing.times: %q is not HH:MM", t)
+		}
 	}
 	if c.Facts.Refresh.Duration < 30*time.Minute {
 		return fmt.Errorf("facts.refresh must be at least 30m")

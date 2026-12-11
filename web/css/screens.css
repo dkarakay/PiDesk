@@ -107,3 +107,39 @@ html.tv .fx-name.long { font-size: 22px; }
 html.tv .fx-nick { font-size: 18px; }
 html.tv .fx-dl { font-size: 18px; }
 html.tv .fx-sfact { font-size: 16px; }
+
+/* ⋯ menu: main list, or the Display panel */
+.tools .tl:not(.p-main), .tools[data-view="display"] .tl:not(.p-display), .tools[data-view="dev"] .tl:not(.p-dev) { display: none; }
+.tools[data-view="display"] .tl.p-display, .tools[data-view="dev"] .tl.p-dev { display: flex; }
+.tools .tl[hidden] { display: none; }
+.tl .more { margin-left: auto; font: 400 24px var(--sans); color: var(--muted); }
+.tl.back { color: var(--accent); }
+.br { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text);
+  font: 500 24px var(--sans); line-height: 1; }
+.br:active { background: var(--line); }
+.dk.small { height: 40px; padding: 8px; }
+.dk.small svg { width: 22px; height: 22px; }
+/* brightness popover, next to the ☀ button */
+.brpop { position: fixed; right: calc(var(--dock) + 4px); bottom: 66px; z-index: 45; display: flex; align-items: center; gap: 10px;
+  padding: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+.brpop[hidden] { display: none; }
+.brpop b { width: 58px; text-align: center; font: 600 19px var(--num); }
+.brpop .br { width: 52px; height: 52px; font-size: 28px; }
+body.asleep .brpop { display: none; }
+html.remote #brightbtn { display: none; } /* the ☀ dims the Pi's own screen */
+/* Pi screen: room in the side bar for ☀ (arrows a bit shorter, dots closer) */
+html:not(.remote) .dk.big { height: 92px; }
+html:not(.remote) .dots { gap: 5px; }
+.tl.bright { gap: 8px; }
+.tl.bright span { flex: 1; }
+.tl.bright b { width: 52px; text-align: center; font: 600 17px var(--num); }
+.tools[data-view="display"] .tl.bright { display: flex; }
+.tl.bright .br { flex: none; width: 42px; height: 42px; }
+.tl { width: 230px; }
+.tl.bright { gap: 6px; padding-right: 8px; }
+.tl.bright .br { width: 40px; height: 40px; }
+.tl.bright b { width: 46px; }
+.tl.bright span { white-space: nowrap; }
+.tl { width: 262px; }
+.tl.bright span { font-size: 17px; }
+.tl.bright b { width: 44px; font-size: 16px; }

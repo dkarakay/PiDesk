@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 )
 
 // Gemini asks Google's Gemini API (free tier is plenty: a few calls a day)
@@ -25,6 +26,25 @@ type Gemini struct {
 
 	mu       sync.Mutex
 	resolved []string
+	resting  map[string]time.Time // model → no requests until then (free quota used up)
+}
+
+// ErrQuota: every model's free quota is used up for now. Nothing is sent
+// until it resets, so a busy display can't keep hammering (or paying).
+var ErrQuota = errors.New("gemini: free quota used up for now")
+
+// restUntil: a per-minute limit clears within a minute; a daily one at
+// midnight Pacific time, when Google resets the free tier.
+func restUntil(msg string, now time.Time) time.Time {
+	if strings.Contains(msg, "PerDay") || strings.Contains(strings.ToLower(msg), "per day") {
+		pt, err := time.LoadLocation("America/Los_Angeles")
+		if err != nil {
+			return now.Add(6 * time.Hour)
+		}
+		t := now.In(pt)
+		return time.Date(t.Year(), t.Month(), t.Day()+1, 0, 5, 0, 0, pt)
+	}
+	return now.Add(70 * time.Second)
 }
 
 var GeminiBase = "https://generativelanguage.googleapis.com/v1beta"
@@ -63,6 +83,9 @@ func (g *Gemini) do(ctx context.Context, method, path string, body any, out any)
 		msg := e.Error.Status
 		if msg == "" {
 			msg = fmt.Sprintf("HTTP %d", resp.StatusCode)
+		}
+		if msg == "RESOURCE_EXHAUSTED" || resp.StatusCode == 429 {
+			return &quotaErr{detail: e.Error.Message}
 		}
 		return fmt.Errorf("gemini: %s", msg)
 	}
@@ -199,15 +222,38 @@ func (g *Gemini) JSON(ctx context.Context, prompt string, schema map[string]any,
 			} `json:"content"`
 		} `json:"candidates"`
 	}
+	now := time.Now()
+	sent := false
 	for _, model := range models {
+		g.mu.Lock()
+		resting := now.Before(g.resting[model])
+		g.mu.Unlock()
+		if resting {
+			continue // its quota is used up: don't even ask
+		}
+		sent = true
 		if err = g.do(ctx, "POST", "/models/"+model+":generateContent", body, &resp); err == nil {
 			break
+		}
+		var q *quotaErr
+		if errors.As(err, &q) {
+			g.mu.Lock()
+			if g.resting == nil {
+				g.resting = map[string]time.Time{}
+			}
+			g.resting[model] = restUntil(q.detail, now)
+			g.mu.Unlock()
+			err = ErrQuota
+			continue // the next model has its own quota
 		}
 		if strings.Contains(err.Error(), "NOT_FOUND") {
 			g.mu.Lock()
 			g.resolved = nil // a model was retired: list again next time
 			g.mu.Unlock()
 		}
+	}
+	if !sent {
+		return ErrQuota
 	}
 	if err != nil {
 		return err
@@ -278,3 +324,7 @@ One sentence, plain English, at most 110 characters, no emojis.`, place)
 	}
 	return strings.TrimSpace(f.Fact), nil
 }
+
+type quotaErr struct{ detail string }
+
+func (e *quotaErr) Error() string { return "gemini: RESOURCE_EXHAUSTED" }

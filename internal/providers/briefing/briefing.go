@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"sort"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"pidesk/internal/history"
@@ -23,12 +24,48 @@ import (
 type Briefing struct {
 	Overview string  `json:"overview"`
 	Topics   []Topic `json:"topics"`
-	NewsAt   int64   `json:"newsAt"` // when the news it is based on was fetched (unix)
+	NewsAt   int64   `json:"newsAt"`            // when the news it is based on was fetched (unix)
+	Written  int64   `json:"written,omitempty"` // when Gemini last wrote it (unix)
 }
 
 type Topic struct {
-	Topic string `json:"topic"`
-	Items []Item `json:"items"`
+	Topic string   `json:"topic"`
+	Items []Item   `json:"items"`
+	At    int64    `json:"at,omitempty"`   // when Gemini wrote it (unix)
+	Seen  []string `json:"seen,omitempty"` // short hashes of the headlines it was written from
+}
+
+// A category's summary is kept until at least this many of its top headlines
+// are new, or it is older than keepFor: no Gemini call for news it already covered.
+const (
+	newEnough = 3
+	keepFor   = 6 * time.Hour
+)
+
+func seen(t news.TopicItems) []string {
+	var out []string
+	for i, it := range t.Items {
+		if i == 10 {
+			break
+		}
+		h := sha256.Sum256([]byte(strings.ToLower(strings.TrimSpace(it.Title))))
+		out = append(out, fmt.Sprintf("%x", h[:4]))
+	}
+	return out
+}
+
+func fresh(old []string, now []string) int {
+	had := map[string]bool{}
+	for _, s := range old {
+		had[s] = true
+	}
+	n := 0
+	for _, s := range now {
+		if !had[s] {
+			n++
+		}
+	}
+	return n
 }
 
 type Item struct {
@@ -46,13 +83,18 @@ type Provider struct {
 	History *history.Log
 	Prev    func() (json.RawMessage, bool) // the last briefing (cache), for categories Gemini skips
 	Log     *slog.Logger
+	Times   []string // "07:00", "18:00": when to write a fresh one (local time)
+	Loc     *time.Location
+	Now     func() time.Time
+
+	force atomic.Bool // "rewrite now": ignore the times and the kept summaries once
 
 	lastKey string
 	last    *Briefing
 }
 
 func (p *Provider) ID() string              { return "briefing" }
-func (p *Provider) Interval() time.Duration { return p.Every }
+func (p *Provider) Interval() time.Duration { return 15 * time.Minute } // a cheap check; Gemini only at Times
 func (p *Provider) Timeout() time.Duration  { return 4 * time.Minute }
 func (p *Provider) CacheKey() string        { return "v5" }
 
@@ -69,9 +111,14 @@ func (p *Provider) Fetch(ctx context.Context) (any, error) {
 			}
 		}
 	}
+	// Between the set times the briefing stays as it is: no Gemini call.
+	force := p.force.Swap(false)
+	if p.last != nil && !force && !p.due(p.clock()) {
+		return *p.last, nil
+	}
 	input := Input(n)
 	key := fmt.Sprintf("%x", sha256.Sum256([]byte(input)))
-	if key == p.lastKey && p.last != nil {
+	if key == p.lastKey && p.last != nil && !force {
 		return *p.last, nil // same headlines as last time: no need to ask again
 	}
 	prompt := `You write the "Today" news briefing for a home wall display, read at a glance.
@@ -117,23 +164,58 @@ No emojis.
 		},
 		"required": []string{"overview", "topics"},
 	}
-	// Asked all at once, Gemini covers only a few of the 17 categories:
-	// ask in groups of 4 and put the answers together.
+	// Keep the summaries of categories without enough new headlines; ask
+	// Gemini only about the rest, in groups (asked all at once, it covers
+	// only a few of the 17 categories).
+	now := p.clock()
 	var b Briefing
+	prev := map[string]Topic{}
+	if p.last != nil {
+		for _, t := range p.last.Topics {
+			prev[strings.ToLower(t.Topic)] = t
+		}
+	}
+	var todo []news.TopicItems
+	top := map[string]bool{} // the first categories: the overview is about them
+	for _, t := range n.Topics {
+		if len(t.Items) == 0 {
+			continue
+		}
+		if len(top) < 4 {
+			top[strings.ToLower(t.Name)] = true
+		}
+		old, ok := prev[strings.ToLower(t.Name)]
+		if ok && !force && len(old.Seen) > 0 && fresh(old.Seen, seen(t)) < newEnough && now.Sub(time.Unix(old.At, 0)) < keepFor {
+			b.Topics = append(b.Topics, old)
+			continue
+		}
+		todo = append(todo, t)
+	}
+	newOverview := p.last == nil || force
+	for _, t := range todo {
+		if top[strings.ToLower(t.Name)] {
+			newOverview = true
+		}
+	}
+	if !newOverview {
+		b.Overview = p.last.Overview
+	}
+	written := map[string]bool{}
 	var firstErr error
 	head := prompt[:len(prompt)-len(input)]
-	for start := 0; start < len(n.Topics); start += 4 {
-		part := news.News{Topics: n.Topics[start:min(start+4, len(n.Topics))]}
+	const group = 6 // categories per request: fewer requests, still all covered
+	for start := 0; start < len(todo); start += group {
+		part := news.News{Topics: todo[start:min(start+group, len(todo))]}
 		in := Input(part)
 		if strings.TrimSpace(in) == "" {
 			continue
 		}
 		if start > 0 {
-			sleepCtx(ctx, 3*time.Second) // gentle on Gemini's per-minute limit
+			sleepCtx(ctx, 10*time.Second) // gentle on Gemini's per-minute limit
 		}
 		var got Briefing
 		err := p.Gemini.JSON(ctx, head+in, schema, 0.3, &got)
-		if err != nil { // one retry after a pause (rate limits, a busy model)
+		if err != nil && !errors.Is(err, facts.ErrQuota) { // one retry after a pause (a busy model); never on quota
 			p.logf("briefing: group failed, retrying", "from", part.Topics[0].Name, "err", err)
 			sleepCtx(ctx, 20*time.Second)
 			got = Briefing{}
@@ -149,7 +231,19 @@ No emojis.
 		if b.Overview == "" {
 			b.Overview = got.Overview
 		}
+		for i := range got.Topics {
+			got.Topics[i].Topic = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(got.Topics[i].Topic), "[Turkish]"))
+			for _, src := range part.Topics {
+				if strings.EqualFold(src.Name, got.Topics[i].Topic) {
+					got.Topics[i].At, got.Topics[i].Seen = now.Unix(), seen(src)
+					written[strings.ToLower(src.Name)] = true
+				}
+			}
+		}
 		b.Topics = append(b.Topics, got.Topics...)
+	}
+	if b.Overview == "" && p.last != nil {
+		b.Overview = p.last.Overview
 	}
 	if len(b.Topics) == 0 && firstErr != nil {
 		return nil, firstErr
@@ -160,9 +254,10 @@ No emojis.
 		if len(t.Items) > 5 {
 			t.Items = t.Items[:5]
 		}
-		// The picture of the feed item each story is based on.
+		// The picture of the feed item each story is based on (kept summaries
+		// keep theirs: the feed's order has moved on since).
 		for _, src := range n.Topics {
-			if strings.EqualFold(src.Name, t.Topic) {
+			if written[strings.ToLower(t.Topic)] && strings.EqualFold(src.Name, t.Topic) {
 				for i := range t.Items {
 					if r := t.Items[i].Ref; r >= 1 && r <= len(src.Items) && r <= 10 {
 						t.Items[i].Image = src.Items[r-1].Image
@@ -207,10 +302,21 @@ No emojis.
 		})
 	}
 	b.NewsAt = at.Unix()
+	b.Written = now.Unix()
+	if len(written) == 0 && firstErr != nil && p.last != nil {
+		b.Written = p.last.Written // nothing new got written (quota): try again at the next check
+	}
 	p.lastKey, p.last = key, &b
-	now := time.Now()
-	p.History.Add(now, "briefing", "overview", "", b.Overview)
+	if p.Log != nil {
+		p.Log.Info("briefing", "rewritten", len(written), "kept", len(b.Topics)-len(written))
+	}
+	if newOverview {
+		p.History.Add(now, "briefing", "overview", "", b.Overview)
+	}
 	for _, t := range b.Topics {
+		if !written[strings.ToLower(t.Topic)] {
+			continue
+		}
 		for _, it := range t.Items {
 			p.History.Add(now, "briefing", t.Topic, it.Headline, it.Summary)
 		}
@@ -266,3 +372,40 @@ func sleepCtx(ctx context.Context, d time.Duration) {
 	case <-time.After(d):
 	}
 }
+
+func (p *Provider) clock() time.Time {
+	if p.Now != nil {
+		return p.Now()
+	}
+	return time.Now()
+}
+
+// due: one of the set times has passed since the briefing was last written.
+func (p *Provider) due(now time.Time) bool {
+	if p.last == nil || p.last.Written == 0 {
+		return true
+	}
+	loc := p.Loc
+	if loc == nil {
+		loc = time.Local
+	}
+	now = now.In(loc)
+	written := time.Unix(p.last.Written, 0)
+	for _, day := range []int{0, -1} {
+		for _, t := range p.Times {
+			hm, err := time.Parse("15:04", t)
+			if err != nil {
+				continue
+			}
+			slot := time.Date(now.Year(), now.Month(), now.Day()+day, hm.Hour(), hm.Minute(), 0, 0, loc)
+			if !slot.After(now) && written.Before(slot) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// RewriteNow makes the next fetch write a whole new briefing (all
+// categories), whatever the time. For `make news-now`.
+func (p *Provider) RewriteNow() { p.force.Store(true) }

@@ -74,6 +74,8 @@ type NightSetting struct {
 	Until      string `json:"until"`
 	Clock      bool   `json:"clock"`
 	Brightness int    `json:"brightness,omitempty"` // daytime %, from the ⋯ menu (evening: half of it)
+	// ClockBrightness is the night clock's %, from ⋯ → Display → Night brightness.
+	ClockBrightness int `json:"clockBrightness,omitempty"`
 }
 
 // Night returns the current night setting.
@@ -84,7 +86,7 @@ func (c *Controller) Night() NightSetting {
 }
 
 func (c *Controller) nightLocked() NightSetting {
-	n := NightSetting{From: c.cfg.OffFrom.String(), Until: c.cfg.OffUntil.String(), Clock: c.cfg.ClockPercent > 0, Brightness: c.cfg.DayPercent}
+	n := NightSetting{From: c.cfg.OffFrom.String(), Until: c.cfg.OffUntil.String(), Clock: c.cfg.ClockPercent > 0, Brightness: c.cfg.DayPercent, ClockBrightness: c.clockPercent}
 	if !c.cfg.OffEnabled {
 		n.Until = n.From
 	}
@@ -130,9 +132,16 @@ func (c *Controller) SetNight(n NightSetting) error {
 	}
 	c.mu.Lock()
 	c.cfg.OffFrom, c.cfg.OffUntil, c.cfg.OffEnabled = from, until, from != until
+	c.quick = true
 	if n.Brightness >= 10 && n.Brightness <= 100 {
 		c.cfg.DayPercent = n.Brightness
 		c.cfg.NightPercent = max(25, n.Brightness/2)
+	}
+	if n.ClockBrightness >= 2 && n.ClockBrightness <= 100 {
+		c.clockPercent = n.ClockBrightness
+		if c.cfg.ClockPercent > 0 {
+			c.cfg.ClockPercent = n.ClockBrightness
+		}
 	}
 	if n.Clock && c.cfg.ClockPercent == 0 {
 		c.cfg.ClockPercent = c.clockPercent
@@ -163,6 +172,10 @@ type Controller struct {
 	state     State
 	subs      map[chan State]struct{}
 	poke      chan struct{}
+
+	quick       bool // next change comes from a tap: no slow fade
+	previewPct  int  // a brightness tried from the menu, shown briefly
+	previewTill time.Time
 
 	path  string // brightness file, "" if none (dev machine)
 	maxBr int
@@ -277,7 +290,13 @@ func (c *Controller) step(ctx context.Context) {
 	if c.away && st.Mode != NightClock {
 		st.Mode, st.Awake, st.Brightness, st.Away = Off, false, 0, true
 	}
+	// Trying a night brightness from the menu: show it for a few seconds.
+	if c.now().Before(c.previewTill) && st.Brightness > 0 {
+		st.Brightness = c.previewPct
+	}
 	from := c.applied
+	quick := c.quick
+	c.quick = false
 	changed := st != c.state
 	c.state = st
 	c.mu.Unlock()
@@ -285,8 +304,32 @@ func (c *Controller) step(ctx context.Context) {
 	if changed {
 		c.broadcast(st)
 	}
-	if from != st.Brightness {
+	if from != st.Brightness && quick {
+		c.write(st.Brightness) // a tap in the menu: change right away
+	} else if from != st.Brightness {
 		c.fade(ctx, from, st.Brightness)
+	}
+}
+
+// Preview shows pct on the backlight for a few seconds, then goes back.
+func (c *Controller) Preview(pct int) {
+	pct = max(2, min(100, pct))
+	c.mu.Lock()
+	c.previewPct, c.previewTill, c.quick = pct, c.now().Add(5*time.Second), true
+	c.mu.Unlock()
+	c.pokeNow()
+	time.AfterFunc(5100*time.Millisecond, func() {
+		c.mu.Lock()
+		c.quick = true // back to the usual level right away too
+		c.mu.Unlock()
+		c.pokeNow()
+	})
+}
+
+func (c *Controller) pokeNow() {
+	select {
+	case c.poke <- struct{}{}:
+	default:
 	}
 }
 

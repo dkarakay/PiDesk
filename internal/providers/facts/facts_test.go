@@ -3,6 +3,7 @@ package facts
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -123,7 +124,13 @@ func TestFetchAllSourcesAndKeyStaysInHeader(t *testing.T) {
 		t.Error("API key appeared in a URL")
 	}
 
-	// A bad key: the rest still shows, and the note never contains the key.
+	// The same day again: the same facts, nothing asked.
+	if again, _ := p.Fetch(context.Background()); again.(Facts).AI == nil || again.(Facts).AI.Title != "Short title" {
+		t.Errorf("same day: %+v", again)
+	}
+
+	// A bad key (on a new day): the rest still shows, and the note never contains the key.
+	p.last = nil
 	p.Gemini = &Gemini{Key: "wrong-key-wrong-key-wrong", Client: srv.Client()}
 	v, err = p.Fetch(context.Background())
 	if err != nil {
@@ -132,5 +139,33 @@ func TestFetchAllSourcesAndKeyStaysInHeader(t *testing.T) {
 	f = v.(Facts)
 	if f.AI != nil || f.Country == nil || len(f.Notes) == 0 || strings.Contains(strings.Join(f.Notes, " "), "wrong-key") {
 		t.Errorf("bad key handling: ai=%v notes=%v", f.AI, f.Notes)
+	}
+}
+
+// A used-up free quota rests that model: later calls send nothing until the
+// reset (a daily limit: midnight Pacific).
+func TestQuotaRests(t *testing.T) {
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		w.WriteHeader(429)
+		w.Write([]byte(`{"error":{"status":"RESOURCE_EXHAUSTED","message":"Quota exceeded for quota id: GenerateRequestsPerDayPerProjectPerModel-FreeTier"}}`))
+	}))
+	defer srv.Close()
+	GeminiBase = srv.URL
+	g := &Gemini{Key: "k", Model: "m", Client: srv.Client()}
+	var out map[string]any
+	if err := g.JSON(context.Background(), "p", nil, 0, &out); !errors.Is(err, ErrQuota) || calls != 1 {
+		t.Fatalf("%v, %d calls", err, calls)
+	}
+	if err := g.JSON(context.Background(), "p", nil, 0, &out); !errors.Is(err, ErrQuota) || calls != 1 {
+		t.Fatalf("second call reached Gemini: %v, %d calls", err, calls)
+	}
+	now := time.Date(2026, 12, 10, 10, 0, 0, 0, time.UTC) // 02:00 in California
+	if r := restUntil("PerDay", now); r.Sub(now) < 21*time.Hour || r.Sub(now) > 23*time.Hour {
+		t.Fatalf("daily rest until %v", r)
+	}
+	if r := restUntil("PerMinute", now); r.Sub(now) > 2*time.Minute {
+		t.Fatalf("per-minute rest until %v", r)
 	}
 }

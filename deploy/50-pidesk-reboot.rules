@@ -1,0 +1,6 @@
+// Lets PiDesk's ⋯ → Developer → Restart Pi reboot without a password.
+// Install once (replace YOUR_USER with the Pi user that runs PiDesk):
+//   sudo cp 50-pidesk-reboot.rules /etc/polkit-1/rules.d/ && sudo sed -i s/YOUR_USER/$USER/ /etc/polkit-1/rules.d/50-pidesk-reboot.rules
+polkit.addRule(function (action, subject) {
+  if (action.id.indexOf("org.freedesktop.login1.reboot") === 0 && subject.user === "YOUR_USER") return polkit.Result.YES;
+});

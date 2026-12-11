@@ -204,11 +204,13 @@ function startRotation() {
   document.addEventListener("selectstart", (e) => e.preventDefault());
   // Tap = next screen; swipe left = next, swipe right = previous.
   let downX = null;
-  document.addEventListener("pointerdown", (e) => { downX = e.clientX; });
+  document.addEventListener("pointerdown", (e) => { downX = e.clientX; touched(); });
   document.addEventListener("pointerup", (e) => {
     if (asleep()) { wake(); downX = null; return; } // first touch at night only wakes the screen
     if (e.target.closest("#sleepbtn")) return;        // its own handler turns the screen off
     if (!$("tools").hidden && !e.target.closest(".tools, #morebtn")) { closeTools(); downX = null; return; }
+    if (e.target.closest("#brpop")) { downX = null; return; }
+    if (!$("brpop").hidden && !e.target.closest("#brightbtn")) { $("brpop").hidden = true; downX = null; return; }
     if (displayState?.awake) wake();                   // keep it on while being used
     if (e.target.closest(".dock, .tools, #news-tabs")) return;
     const dx = downX === null ? 0 : e.clientX - downX;
@@ -221,23 +223,76 @@ function startRotation() {
   // Pi only: close the full-screen display (the normal desktop shows) until a
   // restart or the PiDesk icon on the desktop.
   $("closebtn").hidden = REMOTE;
+  $("termbtn").hidden = REMOTE; // both act on the Pi itself
   $("closebtn").addEventListener("pointerup", () => {
     if (asleep()) return;
     fetch("/api/kiosk/close", { method: "POST" }).catch(() => {});
+  });
+  // Restart Pi: tap, then tap again within 4 s.
+  $("rebootbtn").hidden = REMOTE;
+  let rebootArmed = null;
+  $("rebootbtn").addEventListener("pointerup", async () => {
+    if (asleep()) return;
+    const label = $("rebootlabel");
+    if (!rebootArmed) {
+      label.textContent = "Tap again to restart";
+      rebootArmed = setTimeout(() => { rebootArmed = null; label.textContent = "Restart Pi"; }, 4000);
+      openTools();
+      return;
+    }
+    clearTimeout(rebootArmed); rebootArmed = null;
+    label.textContent = "Restarting…";
+    try {
+      const res = await fetch("/api/system/reboot", { method: "POST" });
+      if (!res.ok) label.textContent = "Not allowed (see README)";
+    } catch { /* it went down: fine */ }
+    setTimeout(() => { label.textContent = "Restart Pi"; }, 5000);
+  });
+  $("termbtn").addEventListener("pointerup", () => {
+    if (asleep()) return;
+    fetch("/api/kiosk/terminal", { method: "POST" }).catch(() => {});
   });
   $("nightnow").addEventListener("pointerup", () => {
     if (asleep()) return;
     closeTools();
     fetch("/api/display/nightnow", { method: "POST" }).catch(() => {});
   });
-  // Brightness of the Pi's screen: tap to step through a few levels (kept).
-  $("brightbtn").addEventListener("pointerup", () => {
+  // Display panel (⋯ → Display): brightness − / +, night mode, night clock, theme.
+  $("displaybtn").addEventListener("pointerup", () => toolsView("display"));
+  $("devbtn").addEventListener("pointerup", () => toolsView("dev"));
+  $("backbtn").addEventListener("pointerup", () => toolsView(""));
+  $("devback").addEventListener("pointerup", () => toolsView(""));
+  // Brightness: the small ☀ button opens − / + (steps of 5); closes itself.
+  let brTimer = null, brSend = null, brWant = null;
+  const brClose = () => { $("brpop").hidden = true; clearTimeout(brTimer); };
+  const brOpen = () => { closeTools(); $("brpop").hidden = false; clearTimeout(brTimer); brTimer = setTimeout(brClose, 6000); };
+  $("brightbtn").addEventListener("pointerup", () => { if (!asleep()) ($("brpop").hidden ? brOpen() : brClose()); });
+  const bright = (d) => {
     if (asleep()) return;
     const n = displayState?.night || { from: "23:30", until: "07:00", clock: true, brightness: 100 };
-    const levels = [100, 80, 60, 45];
-    const i = levels.indexOf(n.brightness);
-    setNight({ ...n, brightness: levels[(i + 1) % levels.length] });
+    const cur = brWant ?? n.brightness ?? 100;
+    brWant = Math.max(10, Math.min(100, Math.round((cur + d) / 5) * 5));
+    for (const v of document.querySelectorAll(".brval")) v.textContent = brWant + "%";
+    if ($("tools").hidden) brOpen(); else openTools(); // keep whichever is open, open
+    clearTimeout(brSend); // several taps in a row: one change
+    brSend = setTimeout(() => { setNight({ ...(displayState?.night || n), brightness: brWant }); brWant = null; }, 250);
+  };
+  // Night brightness (the night clock): each tap shows it for 5 s, then saves it.
+  let nbSend = null, nbWant = null;
+  for (const b of document.querySelectorAll(".br.nb")) b.addEventListener("pointerup", (e) => {
+    e.stopPropagation();
+    if (asleep()) return;
+    const n = displayState?.night || { from: "23:30", until: "07:00", clock: true };
+    nbWant = Math.max(5, Math.min(100, Math.round(((nbWant ?? n.clockBrightness ?? 10) + Number(b.dataset.d)) / 5) * 5));
+    $("nbval").textContent = nbWant + "%";
+    openTools();
+    fetch("/api/display/preview", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ percent: nbWant }) }).catch(() => {});
+    clearTimeout(nbSend);
+    nbSend = setTimeout(() => { setNight({ ...(displayState?.night || n), clockBrightness: nbWant }); nbWant = null; }, 400);
   });
+  for (const b of document.querySelectorAll(".br:not(.nb)")) b.addEventListener("pointerup", (e) => { e.stopPropagation(); bright(Number(b.dataset.d)); });
+  // Reload page: only this screen starts over (no new data is fetched).
+  $("reloadbtn").addEventListener("pointerup", () => { if (!asleep()) setTimeout(() => location.reload(), 200); });
   $("nightstyle").addEventListener("pointerup", () => {
     if (asleep()) return;
     const n = displayState?.night || { from: "23:30", until: "07:00", clock: true };
@@ -282,7 +337,9 @@ function startRotation() {
     e.preventDefault();
   });
   $("morebtn").addEventListener("pointerup", () => { if (!asleep()) ($("tools").hidden ? openTools() : closeTools()); });
-  for (const b of $("tools").querySelectorAll("button:not(#pcbtn)")) b.addEventListener("pointerup", () => setTimeout(closeTools, 300));
+  // Most buttons close the menu; the panel switches, brightness and the toggles keep it open.
+  for (const b of $("tools").querySelectorAll("button:not(#pcbtn):not(#displaybtn):not(#devbtn):not(.back):not(#nightstyle):not(#themebtn):not(#rebootbtn):not(.br)")) b.addEventListener("pointerup", () => setTimeout(closeTools, 300));
+  for (const id of ["nightstyle", "themebtn"]) $(id).addEventListener("pointerup", () => openTools());
   setupPC();
   $("sleepbtn").addEventListener("pointerup", () => {
     if (!asleep()) fetch("/api/display/sleep", { method: "POST" }).catch(() => {});
@@ -301,7 +358,7 @@ let focused = null;
 let focusTimer = null;
 
 function focusables() {
-  if (!$("tools").hidden) return [...$("tools").querySelectorAll("button")].filter((b) => !b.hidden);
+  if (!$("tools").hidden) return [...$("tools").querySelectorAll("button")].filter((b) => !b.hidden && b.offsetParent !== null); // only the visible panel
   return ["prevbtn", "nextbtn", "homebtn", "morebtn"].map($);
 }
 
@@ -323,7 +380,7 @@ function moveFocus(d) {
 
 function press(el) {
   el.dispatchEvent(new Event("pointerup", { bubbles: true }));
-  if (el.id === "morebtn") {
+  if (el.id === "morebtn" || el.id === "displaybtn" || el.id === "devbtn" || el.classList.contains("back")) {
     setTimeout(() => { if (!$("tools").hidden) keyFocus(focusables()[0]); }, 50);
   } else if ($("tools").contains(el)) {
     setTimeout(() => { if ($("tools").hidden) keyFocus($("morebtn")); }, 400);
@@ -334,6 +391,7 @@ function press(el) {
 
 // Back on the remote (called by the TV app): true if it closed something.
 function pideskBack() {
+  if ($("tools").dataset.view) { toolsView(""); keyFocus(focusables()[0]); return true; }
   if (!$("tools").hidden) { closeTools(); keyFocus($("morebtn")); return true; }
   if (focused) { keyFocus(null); return true; }
   return false;
@@ -350,9 +408,15 @@ function openTools() {
   clearTimeout(toolsTimer);
   toolsTimer = setTimeout(closeTools, 8000);
 }
+// The ⋯ menu shows one list at a time: "" (main), "display" or "dev".
+function toolsView(v) {
+  $("tools").dataset.view = v;
+  openTools();
+}
 function closeTools() {
   if ($("tools").contains(focused)) keyFocus(null);
   $("tools").hidden = true;
+  $("tools").dataset.view = "";
   clearTimeout(toolsTimer);
 }
 
@@ -481,6 +545,23 @@ const asleep = () => !REMOTE && (displayState?.mode === "off" || displayState?.m
 function wake() {
   if (REMOTE) return;
   fetch("/api/display/wake", { method: "POST" }).catch(() => {});
+}
+
+// On the Pi every touch tells the server, whatever this page believes the
+// screen is doing: someone is here (ends "away" and a dark screen). At most
+// every 3 s.
+let lastTouch = 0;
+function touched() {
+  if (REMOTE || Date.now() - lastTouch < 3000) return;
+  lastTouch = Date.now();
+  wake();
+}
+
+// Watchdog check-in (the server restarts Chromium if these stop).
+if (!REMOTE) {
+  const alive = () => fetch("/api/kiosk/alive", { method: "POST" }).catch(() => {});
+  alive();
+  setInterval(alive, 60000);
 }
 
 function applyDisplay(st) {
@@ -644,6 +725,7 @@ let ncTimer = null;
 function nightClock() {
   clearTimeout(ncTimer);
   if ($("nightclock").hidden) return;
+  ncTimer = setTimeout(nightClock, 20000); // first: the clock keeps ticking even if the line below fails
   const now = new Date();
   $("nc-time").textContent = new Intl.DateTimeFormat("en-GB", { timeZone: cfg.timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(now);
   const parts = [];
@@ -652,10 +734,11 @@ function nightClock() {
   // The next timed event: later today, or tomorrow when it is still evening.
   const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: cfg.timezone, hour: "2-digit", hourCycle: "h23" }).format(now));
   const day = hour >= 12 ? 1 : 0;
-  const ev = (dayEvents(providers.calendar, day) || []).find((e) => !e.past && e.time !== "All day" && !e.time.startsWith("…"));
-  if (ev) parts.push(`${day ? "Tomorrow" : "Today"} ${ev.time} · ${ev.title}`);
+  try {
+    const ev = (dayEvents(providers.calendar, day) || []).find((e) => !e.task && e.time && !e.past && e.time !== "All day" && !e.time.startsWith("…"));
+    if (ev) parts.push(`${day ? "Tomorrow" : "Today"} ${ev.time} · ${ev.title}`);
+  } catch { /* the time matters more than the event line */ }
   $("nc-line").textContent = parts.join("  ·  ");
-  ncTimer = setTimeout(nightClock, 20000);
 }
 
 // ------------------------------------------------------ night (⋯ menu) --
@@ -664,7 +747,8 @@ function nightLabels(n) {
   $("nightnow").classList.toggle("on", !!displayState?.nightNow);
   if (!n) return;
   $("nightstylelabel").textContent = n.clock ? "At night: clock" : "At night: screen off";
-  if (n.brightness) $("brightlabel").textContent = `Brightness ${n.brightness}%`;
+  if (n.brightness) for (const v of document.querySelectorAll(".brval")) v.textContent = `${n.brightness}%`;
+  if (n.clockBrightness) $("nbval").textContent = `${n.clockBrightness}%`;
 }
 
 async function setNight(n) {

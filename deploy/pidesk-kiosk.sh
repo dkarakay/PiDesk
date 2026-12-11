@@ -13,11 +13,11 @@ rm -f "$PAUSE"
 i=0
 until curl -fs -o /dev/null "${URL}api/health" || [ $i -ge 120 ]; do sleep 1; i=$((i+1)); done
 
-# Remove a stale crash marker so Chromium never shows "restore pages?".
-sed -i 's/"exit_type":"Crashed"/"exit_type":"Normal"/' "$PROFILE/Default/Preferences" 2>/dev/null
-
 while true; do
   while [ -e "$PAUSE" ]; do sleep 2; done
+  # Remove a stale crash marker so Chromium never shows "restore pages?"
+  # (also after the watchdog restarted it).
+  sed -i 's/"exit_type":"Crashed"/"exit_type":"Normal"/' "$PROFILE/Default/Preferences" 2>/dev/null
   chromium --kiosk --ozone-platform=wayland \
     --user-data-dir="$PROFILE" \
     --no-first-run --noerrdialogs --disable-infobars --password-store=basic \

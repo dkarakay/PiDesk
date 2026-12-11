@@ -5,13 +5,14 @@
 #   make shot      screenshot of the real Pi screen -> .cache/pi-screen.png
 #   make logs      follow the server log on the Pi
 #   make status    service, kiosk and memory status on the Pi
+#   make news-now  write a whole new Gemini news briefing now (normally 07:00 and 18:00)
 
 PI      ?= pi
 GO      ?= $(shell command -v go 2>/dev/null || echo $(HOME)/.local/go/bin/go)
 VERSION := $(shell date +%Y%m%d-%H%M%S)
 LDFLAGS := -s -w -X main.version=$(VERSION)
 
-.PHONY: run test build build-pi deploy shot logs status history
+.PHONY: run test build build-pi deploy shot logs status history news-now
 
 run:
 	$(GO) run ./cmd/pidesk -dev -config deploy/config.example.toml -secrets .cache/secrets.toml -listen 127.0.0.1:8090 -state .cache/state
@@ -55,3 +56,7 @@ status:
 # Copy the log of everything PiDesk generated (facts, briefings…) to .cache/pidesk-history.csv
 history:
 	mkdir -p .cache && scp -q $(PI):.local/state/pidesk/history.csv .cache/pidesk-history.csv && echo "Saved .cache/pidesk-history.csv ($$(wc -l < .cache/pidesk-history.csv) lines)"
+
+# A whole new news briefing now, instead of waiting for 07:00 / 18:00 (uses ~3 Gemini requests).
+news-now:
+	ssh $(PI) 'curl -s -X POST localhost:8080/api/briefing/rewrite' && echo " — writing; the screens update in a minute or two"

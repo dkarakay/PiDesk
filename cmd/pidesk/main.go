@@ -17,6 +17,8 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 	_ "time/tzdata" // time zones even on a minimal OS
@@ -126,13 +128,22 @@ func main() {
 		gem = &facts.Gemini{Key: cfg.Secrets.Gemini.APIKey, Model: cfg.Facts.GeminiModel,
 			Client: &http.Client{Timeout: 150 * time.Second}, Topics: cfg.Facts.Topics}
 	}
-	factsProvider := &facts.Provider{Every: cfg.Facts.Refresh.Duration, Client: client, Location: loc, Gemini: gem, History: hist}
+	var h *hub.Hub // set below; providers read each other's data (and their own cache) from it
+	factsProvider := &facts.Provider{Every: cfg.Facts.Refresh.Duration, Client: client, Location: loc, Gemini: gem, History: hist,
+		Prev: func() (json.RawMessage, bool) {
+			env, ok := h.Snapshot()["facts"]
+			if !ok || env.Data == nil {
+				return nil, false
+			}
+			b, err := json.Marshal(env.Data)
+			return b, err == nil
+		}}
 	providers = append(providers, factsProvider)
 	log.Info("facts enabled", "gemini", gem != nil)
 
-	var h *hub.Hub // set below; the briefing reads the news from it
+	var briefer *briefing.Provider
 	if gem != nil && len(cfg.News.Topics) > 0 {
-		providers = append(providers, &briefing.Provider{
+		briefer = &briefing.Provider{
 			Gemini: gem, Every: cfg.Briefing.Refresh.Duration, History: hist,
 			News: func() (news.News, time.Time, bool) {
 				env, ok := h.Snapshot()["news"]
@@ -142,7 +153,7 @@ func main() {
 				n, ok := briefing.FromRaw(env.Data)
 				return n, env.FetchedAt, ok
 			},
-			Log: log,
+			Log: log, Times: cfg.Briefing.Times, Loc: loc,
 			Prev: func() (json.RawMessage, bool) {
 				env, ok := h.Snapshot()["briefing"]
 				if !ok || env.Data == nil {
@@ -151,7 +162,8 @@ func main() {
 				b, err := json.Marshal(env.Data)
 				return b, err == nil
 			},
-		})
+		}
+		providers = append(providers, briefer)
 		log.Info("briefing enabled")
 	}
 	if gem != nil {
@@ -227,6 +239,17 @@ func main() {
 	mux.HandleFunc("GET /api/state", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, stateResponse{Config: publicConfig(cfg), Providers: h.Snapshot(), Display: disp.State(), Version: version})
 	})
+	// Write a whole new news briefing now (make news-now); normally it is
+	// written only at the set times.
+	mux.HandleFunc("POST /api/briefing/rewrite", func(w http.ResponseWriter, r *http.Request) {
+		if briefer == nil {
+			http.Error(w, "no briefing (needs a Gemini key)", http.StatusNotFound)
+			return
+		}
+		briefer.RewriteNow()
+		h.RefreshOne("briefing")
+		writeJSON(w, map[string]bool{"ok": true})
+	})
 	// Tick off a Google Task from the screen.
 	mux.HandleFunc("POST /api/tasks/done", func(w http.ResponseWriter, r *http.Request) {
 		if taskSrc == nil {
@@ -272,6 +295,71 @@ func main() {
 	}
 	// "Close display" (⋯ menu, Pi only): the kiosk launcher keeps Chromium
 	// closed while this file exists, so the normal desktop shows.
+	// Watchdog: the Pi's own page checks in every minute. Silent for 5
+	// minutes (Chromium frozen or crashed, e.g. after a power dip) while the
+	// kiosk is meant to be up: close Chromium; the kiosk launcher starts it again.
+	var alive atomic.Int64
+	alive.Store(time.Now().Unix()) // also catches a Chromium that never loads the page after a boot
+	mux.HandleFunc("POST /api/kiosk/alive", func(w http.ResponseWriter, r *http.Request) {
+		alive.Store(time.Now().Unix())
+		w.WriteHeader(http.StatusNoContent)
+	})
+	go func() {
+		for range time.Tick(time.Minute) {
+			last := alive.Load()
+			if time.Since(time.Unix(last, 0)) < 5*time.Minute {
+				continue
+			}
+			if *stateDir != "" {
+				if _, err := os.Stat(filepath.Join(*stateDir, "kiosk-closed")); err == nil {
+					continue // closed on purpose
+				}
+			}
+			log.Warn("kiosk: page silent for 5 minutes, restarting Chromium")
+			alive.Store(time.Now().Unix()) // give the new one time to start
+			exec.Command("pkill", "-f", "chromium.*pidesk/chromium").Run()
+			time.Sleep(15 * time.Second)
+			exec.Command("pkill", "-9", "-f", "chromium.*pidesk/chromium").Run() // if it ignored the first
+		}
+	}()
+	// ⋯ → Developer → Restart Pi. Needs the polkit rule from the README
+	// (deploy/50-pidesk-reboot.rules); without it the reboot is refused.
+	mux.HandleFunc("POST /api/system/reboot", func(w http.ResponseWriter, r *http.Request) {
+		out, err := exec.Command("systemctl", "reboot").CombinedOutput()
+		if err != nil {
+			log.Warn("reboot refused", "err", err, "out", strings.TrimSpace(string(out)))
+			http.Error(w, "reboot not allowed (see README: Restart button)", http.StatusForbidden)
+			return
+		}
+		log.Info("rebooting (⋯ → Restart Pi)")
+		writeJSON(w, map[string]bool{"ok": true})
+	})
+	// ⋯ → Developer → Open terminal: exit to the desktop and open a terminal
+	// window there (for a keyboard plugged into the Pi).
+	mux.HandleFunc("POST /api/kiosk/terminal", func(w http.ResponseWriter, r *http.Request) {
+		if *stateDir == "" {
+			http.Error(w, "no state dir", http.StatusNotImplemented)
+			return
+		}
+		if err := os.WriteFile(filepath.Join(*stateDir, "kiosk-closed"), nil, 0o644); err != nil {
+			http.Error(w, "cannot close", http.StatusInternalServerError)
+			return
+		}
+		disp.Wake()
+		writeJSON(w, map[string]bool{"ok": true})
+		go func() {
+			time.Sleep(500 * time.Millisecond)
+			exec.Command("pkill", "-f", "chromium.*pidesk/chromium").Run()
+			time.Sleep(1500 * time.Millisecond)
+			cmd := exec.Command("x-terminal-emulator")
+			cmd.Dir = os.Getenv("HOME")
+			if err := cmd.Start(); err != nil {
+				log.Warn("terminal", "err", err)
+				return
+			}
+			go cmd.Wait() // no zombie when it is closed
+		}()
+	})
 	mux.HandleFunc("POST /api/kiosk/close", func(w http.ResponseWriter, r *http.Request) {
 		if *stateDir == "" {
 			http.Error(w, "no state dir", http.StatusNotImplemented)
@@ -287,6 +375,17 @@ func main() {
 			time.Sleep(500 * time.Millisecond)
 			exec.Command("pkill", "-f", "chromium.*pidesk/chromium").Run()
 		}()
+	})
+	mux.HandleFunc("POST /api/display/preview", func(w http.ResponseWriter, r *http.Request) {
+		var p struct {
+			Percent int `json:"percent"`
+		}
+		if err := json.NewDecoder(io.LimitReader(r.Body, 1024)).Decode(&p); err != nil || p.Percent < 1 {
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+		disp.Preview(p.Percent)
+		writeJSON(w, map[string]bool{"ok": true})
 	})
 	mux.HandleFunc("POST /api/display/nightnow", func(w http.ResponseWriter, r *http.Request) {
 		disp.NightNow()

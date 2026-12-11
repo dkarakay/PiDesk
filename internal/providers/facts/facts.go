@@ -74,7 +74,9 @@ type Provider struct {
 	Gemini   *Gemini // nil = no AI fact
 	Now      func() time.Time
 	History  *history.Log
+	Prev     func() (json.RawMessage, bool) // the last facts (cache), so a restart doesn't ask again
 
+	last      *Facts
 	mu        sync.Mutex
 	countries []row
 	states    []row
@@ -83,8 +85,8 @@ type Provider struct {
 }
 
 func (p *Provider) ID() string              { return "facts" }
-func (p *Provider) Interval() time.Duration { return p.Every }
-func (p *Provider) Timeout() time.Duration  { return 4 * time.Minute } // Gemini can be slow
+func (p *Provider) Interval() time.Duration { return 30 * time.Minute } // cheap check: new facts once a day
+func (p *Provider) Timeout() time.Duration  { return 4 * time.Minute }  // Gemini can be slow
 func (p *Provider) CacheKey() string        { return fmt.Sprintf("v3|ai=%v", p.Gemini != nil) }
 
 func (p *Provider) now() time.Time {
@@ -96,7 +98,39 @@ func (p *Provider) now() time.Time {
 
 func (p *Provider) Fetch(ctx context.Context) (any, error) {
 	now := p.now().In(p.Location)
-	out := Facts{Date: now.Format("2006-01-02")}
+	today := now.Format("2006-01-02")
+	if p.last == nil && p.Prev != nil {
+		if raw, ok := p.Prev(); ok {
+			var f Facts
+			if json.Unmarshal(raw, &f) == nil && f.Date != "" {
+				p.last = &f
+			}
+		}
+	}
+	// One set of facts a day: refreshes and restarts show the same ones.
+	// Only a Gemini part that failed earlier (quota) is tried again.
+	if l := p.last; l != nil && l.Date == today {
+		if l.AI != nil || p.Gemini == nil {
+			return *l, nil
+		}
+		f, err := p.Gemini.Fact(ctx, p.avoid())
+		if err != nil {
+			return *l, nil
+		}
+		out := *l
+		out.AI = f
+		p.remember(f.Title)
+		if out.State != nil && out.State.Fact == "" {
+			if s, err := p.Gemini.PlaceFact(ctx, "the US state of "+out.State.Name); err == nil {
+				st := *out.State
+				st.Fact = s
+				out.State = &st
+			}
+		}
+		p.last = &out
+		return out, nil
+	}
+	out := Facts{Date: today}
 	note := func(what string, err error) { out.Notes = append(out.Notes, what+": "+err.Error()) }
 
 	if ev, err := p.onThisDay(ctx, now); err != nil {
@@ -135,6 +169,7 @@ func (p *Provider) Fetch(ctx context.Context) (any, error) {
 		return nil, errors.New(strings.Join(out.Notes, "; "))
 	}
 	p.log(now, out)
+	p.last = &out
 	return out, nil
 }
 

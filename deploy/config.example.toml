@@ -75,7 +75,7 @@ name    = "news"
 seconds = 0       # while shown, the topic changes every 15 s
 
 [briefing]
-refresh = "1h"    # rewritten only when the news changed
+times = ["07:00", "18:00"]   # a fresh Gemini briefing at these times; the same one stays up in between
 
 [facts]
 refresh      = "12h"    # a new set twice a day
