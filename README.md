@@ -19,6 +19,7 @@ build-free HTML/CSS/JS page. The Pi shows that page full-screen in Chromium. It 
 | **Did you know?** | A daily fact, with a country / state locator map |
 | **Türkiye** | Lira rates (USD, EUR, EUR/USD), Istanbul weather, Turkish holidays, a place of the day, Turkish news |
 | **Calendar** | The coming days from your Google Calendars |
+| **Stocks** | Your portfolio's value with a 1M / 3M / 1Y chart, your holdings, and markets (S&P 500, Nasdaq, BIST 100, gold) |
 
 On TVs and browsers a **ticker** runs along the bottom: top headlines, exchange rates and sports scores
 (Champions League, Premier League, Süper Lig, F1…, with your favorite teams first).
@@ -28,7 +29,11 @@ On TVs and browsers a **ticker** runs along the bottom: top headlines, exchange 
 - **Rotation:** it cycles through a few screens of your choice; swipe or tap ‹ › to see the others.
 - **Night:** it dims in the evening and shows a dim clock overnight, or turns the screen off. A touch wakes it.
 - **Presence:** it can turn the screen off while your phone is away from home.
-- **⋯ menu:** brightness, night mode, wake your PC (Wake-on-LAN), refresh, and close to the desktop.
+- **☀ button:** screen brightness, in 5% steps.
+- **⋯ menu:** wake your PC (Wake-on-LAN), screen off; *Display*: brightness, night brightness (previewed), night mode,
+  night clock, light / dark; *Developer*: exit to the desktop, open a terminal, restart the Pi, reload the page,
+  fetch new data.
+- **Watchdog:** if the page stops answering for 5 minutes, Chromium restarts by itself.
 - **Pi alerts:** it warns about low power, heat and a full disk.
 
 ## What you need
@@ -78,6 +83,9 @@ make deploy
 Restart the Pi, or run `~/.local/bin/pidesk-kiosk &`, to see it. Later runs of `make deploy` update the
 program and keep your settings. An open screen reloads by itself.
 
+**Restart button (optional):** *⋯ → Developer → Restart Pi* needs permission to reboot without a password.
+Install [`deploy/50-pidesk-reboot.rules`](deploy/50-pidesk-reboot.rules) once (the file says how).
+
 ### 3. Settings
 
 **`~/.config/pidesk/config.toml`** on the Pi holds your city, units, clocks, screens and their order,
@@ -114,8 +122,12 @@ Share the sheet as *Anyone with the link → Viewer*, add it with `pidesk-add-al
 | **Countdowns** | Event · Date · Every year | [`deploy/sheet/Countdowns.csv`](deploy/sheet/Countdowns.csv) |
 | **Albums** | Photo album links, in any cell | |
 | **Logs** | Filled by PiDesk with everything it generated | [`deploy/sheet-script.gs`](deploy/sheet-script.gs) (Apps Script) |
+| **Stocks** | Symbol · Shares · Buy price (made by the Apps Script on first use) | Yahoo Finance symbols: `AAPL`, `VOO`, `THYAO.IS` |
 
 **Google Tasks** comes through the same Apps Script, [`deploy/sheet-script.gs`](deploy/sheet-script.gs). Its setup steps are at the top of the file. Open tasks show under *Coming up* and on *Today*, soonest due first. Tap a task's circle twice to mark it done.
+
+The **Stocks** tab is read through the same script. Non-USD holdings (e.g. Borsa Istanbul) are counted in USD;
+the buy price is in the stock's own currency and can be left empty. Tap the chart to switch 1M / 3M / 1Y.
 
 In the **News** tab:
 
@@ -200,6 +212,7 @@ All free, and none needs an account except Gemini:
 - **News:** RSS feeds and Google News search.
 - **Sports scores:** ESPN's public scoreboards.
 - **Exchange rates:** [Frankfurter](https://frankfurter.dev).
+- **Stock prices:** Yahoo Finance's public chart data.
 - **Turkish holidays:** [Nager.Date](https://date.nager.at).
 - **Places, maps and facts:** [Wikidata](https://www.wikidata.org) and Wikimedia Commons.
 - **Briefing, facts and quiz:** Google Gemini.

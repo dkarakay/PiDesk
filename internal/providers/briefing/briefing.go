@@ -73,6 +73,37 @@ type Item struct {
 	Summary  string `json:"summary"`
 	Ref      int    `json:"ref,omitempty"`   // which feed item (1-based) it is based on
 	Image    string `json:"image,omitempty"` // that item's picture
+	Grim     bool   `json:"grim,omitempty"`  // deaths, violence, disasters: shown last, not on Today
+}
+
+// grimWords mark a sad story when Gemini did not (summaries kept from before).
+var grimWords = []string{
+	"dies", "died", "dead", "death", "deaths", "killed", "kills", "killing", "murder", "shooting", "shot dead",
+	"stabbing", "suicide", "massacre", "funeral", "fatal", "bodies", "body found", "victims", "crash kills",
+	"earthquake", "wildfire", "flood", "bomb", "terror", "attack", "war ", "airstrike", "missile", "hostage",
+	"öldü", "ölü", "ölüm", "hayatını kaybetti", "can verdi", "cinayet", "öldürüldü", "öldürdü", "cenaze",
+	"intihar", "kaza", "yaralı", "deprem", "sel ", "yangın", "saldırı", "patlama", "şehit", "katliam", "bıçak",
+}
+
+func grimText(it Item) bool {
+	t := " " + strings.ToLower(it.Headline+" "+it.Summary) + " "
+	for _, w := range grimWords {
+		if strings.Contains(t, " "+w) {
+			return true
+		}
+	}
+	return false
+}
+
+// softNews marks sad stories and moves them to the end of each category.
+func softNews(b *Briefing) {
+	for i := range b.Topics {
+		items := b.Topics[i].Items
+		for j := range items {
+			items[j].Grim = items[j].Grim || grimText(items[j])
+		}
+		sort.SliceStable(items, func(a, c int) bool { return !items[a].Grim && items[c].Grim })
+	}
 }
 
 type Provider struct {
@@ -107,6 +138,7 @@ func (p *Provider) Fetch(ctx context.Context) (any, error) {
 		if raw, ok := p.Prev(); ok {
 			var b Briefing
 			if json.Unmarshal(raw, &b) == nil && len(b.Topics) > 0 {
+				softNews(&b)
 				p.last = &b
 			}
 		}
@@ -124,7 +156,8 @@ func (p *Provider) Fetch(ctx context.Context) (any, error) {
 	prompt := `You write the "Today" news briefing for a home wall display, read at a glance.
 Below are current news items grouped by topic ([number] headline | source | snippet).
 Write:
-- "overview": one English sentence (max 140 characters) on the most important thing happening today.
+- "overview": one English sentence (max 140 characters) on the most important thing happening today;
+  prefer a story that is not about deaths, violence or disasters unless nothing else matters as much.
 - "topics": one entry per topic below, in the same order and with exactly the same topic name.
   For each, give exactly 5 stories: the 5 most important or interesting ones (merge duplicates of the
   same story; give fewer only if the topic has fewer than 5 different stories).
@@ -132,6 +165,7 @@ Write:
   - "headline": a clear, neutral headline, max 60 characters, no clickbait (rewrite vague or teaser headlines).
   - "summary": one plain sentence, max 120 characters, saying what happened and why it matters.
   - "ref": the [number] of the item the story is mainly based on.
+  - "grim": true if the story is mainly about deaths, killings, violence, war, accidents or disasters.
   Topics marked [Turkish] are written in Turkish; all others in English (translate if needed).
 Use ONLY the information given below; never add facts, numbers or names that are not in it.
 No emojis.
@@ -143,6 +177,7 @@ No emojis.
 			"headline": map[string]string{"type": "STRING"},
 			"summary":  map[string]string{"type": "STRING"},
 			"ref":      map[string]string{"type": "INTEGER"},
+			"grim":     map[string]string{"type": "BOOLEAN"},
 		},
 		"required": []string{"headline", "summary"},
 	}
@@ -306,6 +341,7 @@ No emojis.
 	if len(written) == 0 && firstErr != nil && p.last != nil {
 		b.Written = p.last.Written // nothing new got written (quota): try again at the next check
 	}
+	softNews(&b)
 	p.lastKey, p.last = key, &b
 	if p.Log != nil {
 		p.Log.Info("briefing", "rewritten", len(written), "kept", len(b.Topics)-len(written))

@@ -7,6 +7,7 @@ import { renderFacts } from "./facts.js";
 import { renderCountdown, renderHealth } from "./extras.js";
 import { renderAlerts, renderScores, tickerRates, tickerNews, renderQuiz, quizShown, quizHidden, setupQuiz } from "./extras.js";
 import { setupTurkey, renderTurkey, turkeyNewsFromBriefing, turkeyNewsFromFeeds } from "./turkey.js";
+import { setupStocks, renderStocks } from "./stocks.js";
 import { setupBriefing, renderBriefing, briefingWeather, briefingCalendar, briefingShown, briefingHidden } from "./briefing.js";
 import { setupPhotos, renderPhotos, photosShown, photosHidden, photoWeather, startMini } from "./photos.js";
 
@@ -639,6 +640,7 @@ const renderers = {
   facts: renderFacts,
   briefing: (env) => { renderBriefing(env); newsFromBriefing(env?.data); turkeyNewsFromBriefing(env?.data); tickerNews(env?.data); },
   turkey: (env) => { renderTurkey(env); tickerRates(env); },
+  stocks: (env) => renderStocks(env),
   alerts: renderAlerts,
   scores: renderScores,
   tasks: (env) => { setTasks(env, redrawDays); redrawDays(); },
@@ -699,6 +701,7 @@ async function main() {
   setupPhotos(cfg);
   setupBriefing(cfg);
   setupTurkey(cfg);
+  setupStocks();
   setupQuiz();
   displayState = s.display?.mode ? s.display : null;
   for (const [id, env] of Object.entries(s.providers)) update(id, env);

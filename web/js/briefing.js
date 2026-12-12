@@ -43,7 +43,9 @@ function draw(animate) {
   $("bf-upd").textContent = data.newsAt ? `as of ${f.hm.format(new Date(data.newsAt * 1000))}` : "";
   $("bf-over").textContent = data.overview || "";
   $("bf-over").hidden = start !== 0; // the overview on the first page; then more room for stories
-  const topics = (data.topics || []).filter((t) => t.items?.length);
+  // Today leaves out sad stories (deaths, violence, disasters): they stay on the News screen.
+  const topics = (data.topics || []).map((t) => ({ ...t, items: (t.items || []).filter((it) => !it.grim) }))
+    .filter((t) => t.items.length);
   if (!topics.length) return;
   start %= topics.length;
 

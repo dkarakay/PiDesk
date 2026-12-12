@@ -211,6 +211,7 @@ func Default() Config {
 			{Name: "weather", Seconds: 0},
 			{Name: "calendar", Seconds: 0},
 			{Name: "turkey", Seconds: 30}, // lira, Istanbul, holidays, Turkish news, a photo
+			{Name: "stocks", Seconds: 30}, // your holdings (sheet's Stocks tab) and markets
 			{Name: "news", Seconds: 0},
 		},
 	}
@@ -374,9 +375,9 @@ func (c Config) validate() error {
 	}
 	for _, s := range c.Screens {
 		switch s.Name {
-		case "dashboard", "briefing", "weather", "calendar", "news", "photos", "facts", "turkey":
+		case "dashboard", "briefing", "weather", "calendar", "news", "photos", "facts", "turkey", "stocks":
 		default:
-			return fmt.Errorf("unknown screen %q (known: dashboard, briefing, weather, calendar, news, photos, facts, turkey)", s.Name)
+			return fmt.Errorf("unknown screen %q (known: dashboard, briefing, weather, calendar, news, photos, facts, turkey, stocks)", s.Name)
 		}
 		if s.Seconds != 0 && s.Seconds < 5 {
 			return fmt.Errorf("screen %q: seconds must be 0 (on demand) or at least 5", s.Name)

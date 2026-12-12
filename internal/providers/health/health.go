@@ -65,8 +65,11 @@ func (p *Provider) Fetch(ctx context.Context) (any, error) {
 			if p.lowPower >= 3 {
 				h.Problems = append(h.Problems, Problem{"warn", "Power supply too weak right now"})
 			}
-			if v&0x4 != 0 || v&0x8 != 0 {
+			// 0x8: too warm. 0x4 alone: slowed down, here nearly always for low power.
+			if v&0x8 != 0 {
 				h.Problems = append(h.Problems, Problem{"warn", "Pi is slowing down to cool off"})
+			} else if v&0x4 != 0 && p.lowPower < 3 && v&0x1 != 0 {
+				h.Problems = append(h.Problems, Problem{"warn", "Pi is slowing down: power supply too weak"})
 			}
 		}
 	}

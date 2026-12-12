@@ -39,6 +39,7 @@ import (
 	"pidesk/internal/providers/quiz"
 	"pidesk/internal/providers/scores"
 	"pidesk/internal/providers/tasks"
+	"pidesk/internal/providers/stocks"
 	"pidesk/internal/providers/turkey"
 	"pidesk/internal/providers/weather"
 	"pidesk/internal/sheet"
@@ -118,6 +119,7 @@ func main() {
 		providers = append(providers, taskSrc)
 	}
 	providers = append(providers, &turkey.Provider{Every: time.Hour, Client: client, Dir: *stateDir})
+	providers = append(providers, &stocks.Provider{Sheet: cfg.Secrets.Sheet.LogURL, Client: client}) // holdings from the sheet's Stocks tab
 
 	var hist *history.Log
 	if *stateDir != "" {

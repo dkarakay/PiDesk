@@ -3,6 +3,7 @@ package briefing
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -71,5 +72,19 @@ func TestKeepsUnchangedCategories(t *testing.T) {
 	}
 	if b := got.(Briefing); len(b.Topics) != 2 || b.Topics[0].Topic != "World" || b.Overview != "o" {
 		t.Fatalf("%+v", b)
+	}
+}
+
+func TestSoftNewsLast(t *testing.T) {
+	b := Briefing{Topics: []Topic{{Topic: "World", Items: []Item{
+		{Headline: "Five killed in bus crash"}, {Headline: "New park opens"}, {Headline: "Ceasefire talks", Grim: true}, {Headline: "Deprem: 3 kişi hayatını kaybetti"}, {Headline: "Budget passes"},
+	}}}}
+	softNews(&b)
+	var got []bool
+	for _, it := range b.Topics[0].Items {
+		got = append(got, it.Grim)
+	}
+	if want := []bool{false, false, true, true, true}; fmt.Sprint(got) != fmt.Sprint(want) || b.Topics[0].Items[0].Headline != "New park opens" {
+		t.Fatalf("order: %v %+v", got, b.Topics[0].Items)
 	}
 }

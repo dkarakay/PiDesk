@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="css/facts.css">
 <link rel="stylesheet" href="css/briefing.css">
 <link rel="stylesheet" href="css/turkey.css">
+<link rel="stylesheet" href="css/stocks.css">
 <script type="module" src="js/app.js"></script>
 </head>
 <body>
@@ -115,6 +116,31 @@
   <section class="card tr-hol">
     <div class="label">Tatiller</div>
     <div class="tr-hols" id="tr-hols"></div>
+  </section>
+</main>
+
+<!-- Screen: stocks — your portfolio (sheet's Stocks tab) and markets -->
+<main class="screen grid stocks" data-screen="stocks">
+  <section class="card st-port">
+    <div class="label">Portfolio</div>
+    <p class="st-note" id="st-note"></p>
+    <div class="st-sum" id="st-sum">
+      <b class="st-value num" id="st-value"></b>
+      <div class="st-chg num"><span id="st-day"></span><span id="st-gain"></span></div>
+    </div>
+    <div class="st-chart-box" id="st-chart-box">
+      <div class="st-ax"><span class="st-range" id="st-range"></span><span id="st-rch" class="num"></span><span class="st-hl num"><span id="st-hi"></span> · <span id="st-lo"></span></span></div>
+      <svg class="st-chart" id="st-chart" viewBox="0 0 600 200" preserveAspectRatio="none"></svg>
+    </div>
+  </section>
+  <section class="card st-hold" id="st-hold">
+    <div class="label st-hh">Holdings <span id="st-pg"></span></div>
+    <div class="st-cols"><span></span><span>Value</span><span>Today</span><span>Overall</span></div>
+    <ol class="st-list" id="st-list"></ol>
+  </section>
+  <section class="card st-mkts">
+    <div class="label" id="st-mk-label">Markets</div>
+    <div class="st-mk" id="st-mk"></div>
   </section>
 </main>
 

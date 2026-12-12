@@ -71,6 +71,10 @@ name    = "turkey"
 seconds = 30      # Türkiye: lira rates, Istanbul, holidays, Turkish news, a photo
 
 [[screens]]
+name    = "stocks"   # your holdings (the sheet's "Stocks" tab) and markets
+seconds = 30
+
+[[screens]]
 name    = "news"
 seconds = 0       # while shown, the topic changes every 15 s
 
