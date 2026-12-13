@@ -30,7 +30,7 @@ On TVs and browsers a **ticker** runs along the bottom: top headlines, exchange 
 - **Night:** it dims in the evening and shows a dim clock overnight, or turns the screen off. A touch wakes it.
 - **Presence:** it can turn the screen off while your phone is away from home.
 - **☀ button:** screen brightness, in 5% steps.
-- **⋯ menu:** wake your PC (Wake-on-LAN), screen off; *Display*: brightness, night brightness (previewed), night mode,
+- **⋯ menu:** wake your PC (Wake-on-LAN), **Guest mode** (hides the Stocks page on every screen at once, until turned off), **Stay on this page** (no automatic page changes, e.g. the clock during a meeting; per device), screen off; *Display*: brightness, night brightness (previewed), night mode,
   night clock, light / dark; *Developer*: exit to the desktop, open a terminal, restart the Pi, reload the page,
   fetch new data.
 - **Watchdog:** if the page stops answering for 5 minutes, Chromium restarts by itself.
@@ -200,7 +200,7 @@ docs/                architecture notes and the original research (other project
 | Cache, photos, log | `~/.local/state/pidesk/` |
 | Kiosk | `~/.local/bin/pidesk-kiosk`, started by `~/.config/autostart/pidesk-kiosk.desktop` |
 
-**⋯ → Close display** goes back to the desktop until the next restart, or until you open the
+**⋯ → Developer → Exit to desktop** goes back to the desktop until the next restart, or until you open the
 **PiDesk** desktop icon.
 
 ## Data sources

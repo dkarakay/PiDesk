@@ -36,6 +36,7 @@ type State struct {
 	Away       bool         `json:"away,omitempty"`     // off because nobody is home
 	Night      NightSetting `json:"night"`              // the night setting (for the ⋯ menu)
 	NightNow   bool         `json:"nightNow,omitempty"` // "night mode now" is on
+	Guest      bool         `json:"guest,omitempty"`    // guest mode: private pages hidden on every screen
 }
 
 type Config struct {
@@ -159,6 +160,7 @@ func (c *Controller) SetNight(n NightSetting) error {
 type Controller struct {
 	nightTill    time.Time // "night now" from the menu: night until this morning time
 	clockPercent int       // the night clock brightness to use when it is switched back on
+	guest        bool      // guest mode (⋯ menu)
 	cfg          Config
 	log          *slog.Logger
 	now          func() time.Time
@@ -294,6 +296,7 @@ func (c *Controller) step(ctx context.Context) {
 	if c.now().Before(c.previewTill) && st.Brightness > 0 {
 		st.Brightness = c.previewPct
 	}
+	st.Guest = c.guest
 	from := c.applied
 	quick := c.quick
 	c.quick = false
@@ -324,6 +327,20 @@ func (c *Controller) Preview(pct int) {
 		c.mu.Unlock()
 		c.pokeNow()
 	})
+}
+
+// SetGuest turns guest mode on or off; every open page hears it at once.
+func (c *Controller) SetGuest(on bool) {
+	c.mu.Lock()
+	c.guest = on
+	c.mu.Unlock()
+	c.pokeNow()
+}
+
+func (c *Controller) Guest() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.guest
 }
 
 func (c *Controller) pokeNow() {

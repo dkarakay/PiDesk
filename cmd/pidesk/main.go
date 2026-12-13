@@ -38,8 +38,8 @@ import (
 	"pidesk/internal/providers/photos"
 	"pidesk/internal/providers/quiz"
 	"pidesk/internal/providers/scores"
-	"pidesk/internal/providers/tasks"
 	"pidesk/internal/providers/stocks"
+	"pidesk/internal/providers/tasks"
 	"pidesk/internal/providers/turkey"
 	"pidesk/internal/providers/weather"
 	"pidesk/internal/sheet"
@@ -388,6 +388,30 @@ func main() {
 		}
 		disp.Preview(p.Percent)
 		writeJSON(w, map[string]bool{"ok": true})
+	})
+	// Guest mode hides private pages (stocks) everywhere; remembered over restarts.
+	guestFile := ""
+	if *stateDir != "" {
+		guestFile = filepath.Join(*stateDir, "guest")
+		if _, err := os.Stat(guestFile); err == nil {
+			disp.SetGuest(true)
+		}
+	}
+	mux.HandleFunc("POST /api/display/guest", func(w http.ResponseWriter, r *http.Request) {
+		on := !disp.Guest()
+		disp.SetGuest(on)
+		if guestFile != "" {
+			var err error
+			if on {
+				err = os.WriteFile(guestFile, nil, 0o644)
+			} else if err = os.Remove(guestFile); os.IsNotExist(err) {
+				err = nil
+			}
+			if err != nil {
+				log.Warn("guest mode not saved", "err", err)
+			}
+		}
+		writeJSON(w, map[string]bool{"guest": on})
 	})
 	mux.HandleFunc("POST /api/display/nightnow", func(w http.ResponseWriter, r *http.Request) {
 		disp.NightNow()

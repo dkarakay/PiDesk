@@ -346,6 +346,9 @@ function startRotation() {
     if (!asleep()) fetch("/api/display/sleep", { method: "POST" }).catch(() => {});
   });
   $("statsbtn").addEventListener("pointerup", () => { if (!asleep()) setStats(!statsOn); });
+  $("guestbtn").addEventListener("pointerup", () => { if (!asleep()) fetch("/api/display/guest", { method: "POST" }).catch(() => {}); });
+  $("pinbtn").addEventListener("pointerup", () => { if (!asleep()) setPinned(!pinned); });
+  setPinned(pinned);
   show(0);
 }
 
@@ -568,7 +571,11 @@ if (!REMOTE) {
 function applyDisplay(st) {
   if (params.has("nightclock")) st = { ...st, mode: "clock" }; // preview: ?nightclock&remote=0
   const wasAsleep = asleep();
+  const guestChanged = !!st?.guest !== !!displayState?.guest;
   displayState = st;
+  $("guestlabel").textContent = st?.guest ? "Guest mode: on" : "Guest mode: off";
+  $("guestbtn").classList.toggle("on", !!st?.guest);
+  if (guestChanged && current >= 0 && !asleep()) show(current); // leave a page that is now hidden
   applyTheme();
   document.body.classList.toggle("asleep", asleep());
   nightLabels(st?.night);
@@ -578,7 +585,7 @@ function applyDisplay(st) {
   if (asleep()) {
     clearTimeout(rotateTimer); // nothing to rotate in the dark
   } else if (wasAsleep && rotation.length) {
-    show(0); // woke up: start from the dashboard
+    show(pinned ? current : 0); // woke up: start from the dashboard (or the page it stays on)
   }
 }
 
@@ -598,13 +605,19 @@ const PICKED_SECONDS = 60;
 function nextAuto(from) {
   for (let k = 1; k <= rotation.length; k++) {
     const j = (from + k) % rotation.length;
-    if (rotation[j].seconds > 0) return j;
+    if (rotation[j].seconds > 0 && !hiddenNow(rotation[j].name)) return j;
   }
   return from;
 }
 
+// Guest mode (⋯ menu, on every screen at once) skips private pages.
+const GUEST_HIDES = ["stocks"];
+const hiddenNow = (name) => !!displayState?.guest && GUEST_HIDES.includes(name);
+
 function show(i, picked = false) {
   const prev = rotation[current]?.name;
+  const dir = i === current - 1 ? -1 : 1;
+  for (let k = 0; k < rotation.length && hiddenNow(rotation[(i + rotation.length) % rotation.length].name); k++) i += dir;
   current = (i + rotation.length) % rotation.length;
   const s = rotation[current];
   if (prev !== s.name) {
@@ -612,12 +625,25 @@ function show(i, picked = false) {
     hooks[s.name]?.shown();
   }
   for (const el of document.querySelectorAll(".screen")) el.classList.toggle("active", el.dataset.screen === s.name);
-  [...$("dots").children].forEach((d, j) => d.classList.toggle("on", j === current));
+  [...$("dots").children].forEach((d, j) => { d.classList.toggle("on", j === current); d.hidden = hiddenNow(rotation[j].name); });
   clearTimeout(rotateTimer);
-  if (rotation.length > 1 && !asleep()) {
+  if (rotation.length > 1 && !asleep() && !pinned) {
     const secs = picked || !s.seconds ? Math.max(s.seconds, PICKED_SECONDS) : s.seconds;
     rotateTimer = setTimeout(() => show(nextAuto(current)), secs * 1000);
   }
+}
+
+// "Stay on this page" (⋯ menu): no automatic page changes until turned off,
+// e.g. the clock during a meeting. Taps and swipes still change the page.
+// Remembered on this device.
+let pinned = localStorage.getItem("pidesk.pinned") === "1";
+function setPinned(on) {
+  pinned = on;
+  localStorage.setItem("pidesk.pinned", on ? "1" : "0");
+  $("pinbtn").classList.toggle("on", on);
+  $("pinlabel").textContent = on ? "Staying on this page" : "Stay on this page";
+  $("dots").classList.toggle("pinned", on);
+  if (rotation.length && current >= 0) show(current);
 }
 
 // Refresh button: ask the server to fetch everything now, then reload the page

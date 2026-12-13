@@ -67,6 +67,7 @@ body.asleep .screen, body.asleep .dock { opacity: 0 !important; }
 .dots { display: flex; flex-direction: column; gap: 7px; padding: 4px 0; }
 .dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); opacity: .35; transition: opacity .6s; }
 .dots i.on { opacity: 1; background: var(--accent); }
+.dots.pinned i.on { border-radius: 2px; transform: scale(1.4); } /* staying on this page */
 
 /* Touch screen, not a document: no text selection, no image dragging, no
    browser panning/zoom, no long-press menu highlight while swiping. */
