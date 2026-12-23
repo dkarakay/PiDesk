@@ -32,7 +32,7 @@
 .bf-quiz .bf-sub { margin-top: 0; color: var(--accent); }
 .qz-q { font: 600 15px/1.25 var(--sans); margin: 2px 0 4px; }
 .qz-o { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
-.qz-o li { font-size: 13px; line-height: 1.2; padding: 3px 6px; border-radius: 6px; background: var(--line); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; transition: background .4s, color .4s; }
+.qz-o li { font-size: 13px; line-height: 1.2; padding: 3px 6px; border-radius: 6px; background: var(--line); overflow-wrap: anywhere; /* long answers wrap instead of being cut */ transition: background .4s, color .4s; }
 .qz-o li::before { content: attr(data-l) "  "; font-weight: 600; color: var(--muted); }
 .bf-quiz.shown .qz-o li.ok { background: #57ab5a; color: #fff; }
 .bf-quiz.shown .qz-o li.ok::before { color: #fff; }

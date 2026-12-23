@@ -4,7 +4,7 @@ import { setupCalendar, renderCalendar, dayEvents, setTasks } from "./calendar.j
 import { setupWeather, renderWeatherScreen } from "./weather.js";
 import { renderNews, newsShown, newsHidden, newsFromBriefing, newsStep, setupNewsTabs } from "./news.js";
 import { renderFacts } from "./facts.js";
-import { renderCountdown, renderHealth } from "./extras.js";
+import { renderCountdown, renderHealth, openAlerts } from "./extras.js";
 import { renderAlerts, renderScores, tickerRates, tickerNews, renderQuiz, quizShown, quizHidden, setupQuiz } from "./extras.js";
 import { setupTurkey, renderTurkey, turkeyNewsFromBriefing, turkeyNewsFromFeeds } from "./turkey.js";
 import { setupStocks, renderStocks } from "./stocks.js";
@@ -213,6 +213,7 @@ function startRotation() {
     if (e.target.closest("#brpop")) { downX = null; return; }
     if (!$("brpop").hidden && !e.target.closest("#brightbtn")) { $("brpop").hidden = true; downX = null; return; }
     if (displayState?.awake) wake();                   // keep it on while being used
+    if (e.target.closest("#alerts")) { openAlerts(8000); downX = null; return; }
     if (e.target.closest(".dock, .tools, #news-tabs")) return;
     const dx = downX === null ? 0 : e.clientX - downX;
     downX = null;
@@ -363,7 +364,8 @@ let focusTimer = null;
 
 function focusables() {
   if (!$("tools").hidden) return [...$("tools").querySelectorAll("button")].filter((b) => !b.hidden && b.offsetParent !== null); // only the visible panel
-  return ["prevbtn", "nextbtn", "homebtn", "morebtn"].map($);
+  const alerts = [...$("alerts").children].some((c) => !c.hidden) ? ["alerts"] : [];
+  return ["prevbtn", "nextbtn", ...alerts, "homebtn", "morebtn"].map($);
 }
 
 function keyFocus(el) {
@@ -534,6 +536,9 @@ function fitWindow() {
 }
 if (REMOTE) {
   document.documentElement.classList.add("remote");
+  // TV / web: alerts are small icons in the dock (lots of room there), not over the page.
+  $("dock").insertBefore($("alerts"), $("homebtn"));
+  $("alerts").classList.add("in-dock");
   if (TV) document.documentElement.classList.add("tv");
   fitWindow();
   addEventListener("resize", fitWindow);
@@ -625,6 +630,7 @@ function show(i, picked = false) {
     hooks[s.name]?.shown();
   }
   for (const el of document.querySelectorAll(".screen")) el.classList.toggle("active", el.dataset.screen === s.name);
+  document.body.dataset.screen = s.name;
   [...$("dots").children].forEach((d, j) => { d.classList.toggle("on", j === current); d.hidden = hiddenNow(rotation[j].name); });
   clearTimeout(rotateTimer);
   if (rotation.length > 1 && !asleep() && !pinned) {

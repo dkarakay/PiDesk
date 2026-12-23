@@ -112,6 +112,26 @@ html.tv .pi-alert { font-size: 15px; }
 .wx-alert b { font-weight: 700; white-space: nowrap; }
 .wx-alert span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .95; }
 .wx-alert[hidden] { display: none; }
+/* Small by default (icon / alert name); .open (a tap, or a new alert) shows
+   the whole text. The Weather screen always shows the weather alert in full. */
+.alert-stack { flex-direction: row; flex-wrap: wrap; align-items: flex-end; }
+.alert-stack > * { pointer-events: auto; }
+.pi-alert i { font-style: normal; }
+.pi-alert span { margin-left: 6px; }
+.alert-stack:not(.open) .pi-alert { padding: 3px 8px; }
+.alert-stack:not(.open) .pi-alert span { display: none; }
+.alert-stack:not(.open) .wx-alert { width: auto; padding: 3px 10px; font-size: 12px; }
+.alert-stack:not(.open) .wx-alert span { display: none; }
+body[data-screen="weather"] .alert-stack:not(.in-dock) .wx-alert { width: 100%; padding: 7px 12px; font-size: 14px; }
+body[data-screen="weather"] .alert-stack:not(.in-dock) .wx-alert span { display: inline; }
+/* TV / web: round icons in the dock; opened, the full text sits along the bottom. */
+.alert-stack.in-dock:not(.open) { position: static; width: auto; flex-direction: column; align-items: center; gap: 8px; }
+.alert-stack.in-dock:not(.open) .pi-alert,
+.alert-stack.in-dock:not(.open) .wx-alert { width: 34px; height: 34px; padding: 0; border-radius: 50%; display: grid; place-items: center; font-size: 17px; flex: none; }
+.alert-stack.in-dock:not(.open) .wx-alert > * { display: none; }
+.alert-stack.in-dock:not(.open) .wx-alert::before { content: "!"; font-weight: 800; font-size: 19px; }
+.alert-stack.in-dock :is(.pi-alert, .wx-alert)[hidden] { display: none; }
+.alert-stack.in-dock.kfocus { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 22px; }
 
 /* countdowns, at the top of "Coming up" */
 .cd-list { display: flex; flex-direction: column; gap: 2px; margin-bottom: 6px; }
@@ -162,3 +182,4 @@ html.remote .fc { padding-top: 4px; }
 html.remote .fc div { font-size: 17px; line-height: 1.15; }
 html.remote .fc b { margin-top: 0; font-size: 24px; }
 html.remote .fc em { font-size: 17px; }
+.alert-stack.in-dock.open { left: auto; right: calc(100% + 8px); align-items: flex-end; flex-direction: column; }

@@ -3,6 +3,7 @@ package photos
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"image"
 	"image/jpeg"
 	"io"
@@ -97,5 +98,43 @@ func TestSheetAddsAlbums(t *testing.T) {
 	links, err := p.sheetLinks(context.Background())
 	if err != nil || len(links) != 2 || links[1] != "https://photos.google.com/share/AF1QipXYZ_abc?key=K-9" {
 		t.Fatalf("links %v err %v", links, err)
+	}
+}
+
+// An album page with a "next page" token: the rest comes from batchexecute.
+func TestMorePages(t *testing.T) {
+	photo := func(name string) string {
+		return `["AF1Qip` + name + `",["https://lh3.googleusercontent.com/pw/AP1Gcz` + name + strings.Repeat("x", 44) + `",800,600,null]]`
+	}
+	album := `<script>AF_initDataCallback({key: 'ds:1', hash: '2', data:[null,[` + photo("One") + `],"TOKEN1",[]], sideChannel: {}});</script>`
+	var got []string
+	mux := http.NewServeMux()
+	mux.HandleFunc("/share/ALBUM", func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, album) })
+	mux.HandleFunc("/batch", func(w http.ResponseWriter, r *http.Request) {
+		r.ParseForm()
+		got = append(got, r.Form.Get("f.req"))
+		data := `[null,[` + photo("Two") + `],"TOKEN2"]`
+		if len(got) == 2 {
+			data = `[null,[` + photo("Three") + `]]`
+		}
+		inner, _ := json.Marshal(data)
+		io.WriteString(w, ")]}'\n\n123\n[[\"wrb.fr\",\"snAcKc\","+string(inner)+",null,null,null,\"generic\"]]\n")
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	old := pagesURL
+	pagesURL = srv.URL + "/batch"
+	defer func() { pagesURL = old }()
+
+	p := &Provider{Albums: []string{srv.URL + "/share/ALBUM?key=KEY"}, Client: srv.Client()}
+	v, err := p.Fetch(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(v.(Photos).Items); n != 3 {
+		t.Fatalf("photos = %d, want 3", n)
+	}
+	if len(got) != 2 || !strings.Contains(got[0], `\"ALBUM\",\"TOKEN1\",null,\"KEY\"`) || !strings.Contains(got[1], "TOKEN2") {
+		t.Fatalf("requests = %q", got)
 	}
 }

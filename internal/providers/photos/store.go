@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"image"
@@ -58,6 +59,12 @@ func (s *Store) Sync(items []Photo) {
 	s.mu.Lock()
 	s.urls = urls
 	s.mu.Unlock()
+	// The pages get only a sample; keep the whole list for after a restart.
+	if b, err := json.Marshal(items); err == nil {
+		if err := os.WriteFile(filepath.Join(s.Dir, "list.json"), b, 0o600); err != nil {
+			s.Log.Warn("photos: list not saved", "err", err)
+		}
+	}
 
 	s.once.Do(func() {
 		s.queue = make(chan struct{}, 1)
@@ -67,6 +74,21 @@ func (s *Store) Sync(items []Photo) {
 	case s.queue <- struct{}{}:
 	default:
 	}
+}
+
+// Resume picks up the whole album list saved by the last Sync (after a
+// restart) so copies keep filling in. false: no saved list.
+func (s *Store) Resume() bool {
+	b, err := os.ReadFile(filepath.Join(s.Dir, "list.json"))
+	if err != nil {
+		return false
+	}
+	var items []Photo
+	if json.Unmarshal(b, &items) != nil || len(items) == 0 {
+		return false
+	}
+	s.Sync(items)
+	return true
 }
 
 // Saved lists copies on disk whose photo is not in the given set (e.g. from

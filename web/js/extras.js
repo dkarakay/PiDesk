@@ -21,6 +21,23 @@ export function renderAlerts(env) {
     txt = "until " + d.toLocaleString([], same ? { hour: "numeric", minute: "2-digit" } : { weekday: "short", hour: "numeric", minute: "2-digit" });
   }
   $("wx-alert-txt").textContent = txt;
+  flashAlerts(a.event + txt);
+}
+
+// Alerts sit small in the bottom-left corner (icon / name only) so they
+// cover nothing; a tap shows the whole text for a while, and a new alert
+// shows it on its own for 10 s.
+const seenAlerts = new Set();
+let alertTimer = null;
+export function openAlerts(ms) {
+  $("alerts").classList.add("open");
+  clearTimeout(alertTimer);
+  alertTimer = setTimeout(() => $("alerts").classList.remove("open"), ms);
+}
+function flashAlerts(key) {
+  if (seenAlerts.has(key) || $("alerts").classList.contains("in-dock")) return; // TV: never on its own
+  seenAlerts.add(key);
+  openAlerts(10000);
 }
 
 let reveal = null;
@@ -80,7 +97,10 @@ export function renderHealth(env) {
   if (!list.length) { box.hidden = true; return; }
   box.hidden = false;
   box.classList.toggle("bad", list.some((p) => p.level === "bad"));
-  box.textContent = "⚠ " + list.map((p) => p.text).join(" · ");
+  box.replaceChildren(Object.assign(document.createElement("i"), { textContent: "⚠" }),
+    Object.assign(document.createElement("span"), { textContent: list.map((p) => p.text).join(" · ") }));
+  // Lasting problems (the power supply) only once per page load; new ones flash again.
+  flashAlerts(list.map((p) => p.text.replace(/\d+/g, "")).join("|"));
 }
 
 // The ticker (TV and web only): one line scrolling to the left along the

@@ -194,7 +194,7 @@ func main() {
 			photoStore = &photos.Store{Dir: filepath.Join(*stateDir, "photos"), Client: client, Log: log, Gap: 2 * time.Second}
 		}
 		providers = append(providers, &photos.Provider{
-			Albums: cfg.Secrets.Photos.Albums, Sheet: cfg.SheetLink(), Every: cfg.Photos.Refresh.Duration, Client: client, Store: photoStore,
+			Albums: cfg.Secrets.Photos.Albums, Sheet: cfg.SheetLink(), Every: cfg.Photos.Refresh.Duration, Client: client, Store: photoStore, Log: log,
 		})
 		log.Info("photos enabled", "albums", len(cfg.Secrets.Photos.Albums), "sheet", cfg.SheetLink() != "")
 	}
@@ -203,7 +203,9 @@ func main() {
 	if photoStore != nil {
 		// After a restart the hub may reuse its cached list instead of reading
 		// the album again; give that list to the store so copies keep filling in.
-		if env, ok := h.Snapshot()["photos"]; ok && len(env.Data) > 0 {
+		if photoStore.Resume() {
+			// the whole list, saved by the store itself
+		} else if env, ok := h.Snapshot()["photos"]; ok && len(env.Data) > 0 {
 			var cached photos.Photos
 			if json.Unmarshal(env.Data, &cached) == nil {
 				photoStore.Sync(cached.Items)
