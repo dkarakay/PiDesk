@@ -244,7 +244,8 @@
 <div class="stats" id="stats" hidden></div>
 <!-- Dock: screen navigation + tools, always on the right edge -->
 <div class="nightclock" id="nightclock" hidden>
-  <div class="nc-time num" id="nc-time"></div>
+  <div class="nc-date" id="nc-date"></div>
+  <div class="nc-row"><div class="nc-time num" id="nc-time"></div><div class="nc-sec num" id="nc-sec"></div></div>
   <div class="nc-line" id="nc-line"></div>
 </div>
 <!-- TV / web: a ticker along the bottom of every screen (headlines, rates, scores) -->
@@ -284,7 +285,7 @@
   <button class="tl p-dev back" id="devback"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Developer</button>
   <button class="tl p-display back" id="backbtn"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Display</button>
   <div class="tl p-display bright"><span>Brightness</span><button class="br" data-d="-5" aria-label="Dimmer">−</button><b class="brval">100%</b><button class="br" data-d="5" aria-label="Brighter">+</button></div>
-  <div class="tl p-display bright"><span>Night mode</span><button class="br nb" data-d="-5" aria-label="Dimmer at night">−</button><b id="nbval">12%</b><button class="br nb" data-d="5" aria-label="Brighter at night">+</button></div>
+  <div class="tl p-display bright"><span>Night mode</span><button class="br nb" data-d="-1" aria-label="Dimmer at night">−</button><b id="nbval">12%</b><button class="br nb" data-d="1" aria-label="Brighter at night">+</button></div>
   <button class="tl p-display" id="nightnow"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><span id="nightnowlabel">Night mode now</span></button>
   <button class="tl p-display" id="nightstyle"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7"/><path d="M12 9v4l2.5 2"/></svg><span id="nightstylelabel">Night clock</span></button>
   <button class="tl p-display" id="themebtn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" class="half"/></svg>Light / dark</button>

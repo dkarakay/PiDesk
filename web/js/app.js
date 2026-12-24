@@ -205,9 +205,10 @@ function startRotation() {
   document.addEventListener("selectstart", (e) => e.preventDefault());
   // Tap = next screen; swipe left = next, swipe right = previous.
   let downX = null;
-  document.addEventListener("pointerdown", (e) => { downX = e.clientX; touched(); });
+  document.addEventListener("pointerdown", (e) => { downX = e.clientX; touched(); idleSoon(); });
   document.addEventListener("pointerup", (e) => {
-    if (asleep()) { wake(); downX = null; return; } // first touch at night only wakes the screen
+    if (asleep()) { wake(); setIdle(false); downX = null; return; } // first touch at night only wakes the screen
+    if (idle) { setIdle(false); downX = null; return; }  // first touch on the clock opens PiDesk
     if (e.target.closest("#sleepbtn")) return;        // its own handler turns the screen off
     if (!$("tools").hidden && !e.target.closest(".tools, #morebtn")) { closeTools(); downX = null; return; }
     if (e.target.closest("#brpop")) { downX = null; return; }
@@ -285,7 +286,7 @@ function startRotation() {
     e.stopPropagation();
     if (asleep()) return;
     const n = displayState?.night || { from: "23:30", until: "07:00", clock: true };
-    nbWant = Math.max(5, Math.min(100, Math.round(((nbWant ?? n.clockBrightness ?? 10) + Number(b.dataset.d)) / 5) * 5));
+    nbWant = Math.max(1, Math.min(10, Math.min(10, nbWant ?? n.clockBrightness ?? 5) + Number(b.dataset.d))); // night: 1–10 %, steps of 1
     $("nbval").textContent = nbWant + "%";
     openTools();
     fetch("/api/display/preview", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ percent: nbWant }) }).catch(() => {});
@@ -584,9 +585,7 @@ function applyDisplay(st) {
   applyTheme();
   document.body.classList.toggle("asleep", asleep());
   nightLabels(st?.night);
-  const night = !REMOTE && st?.mode === "clock";
-  $("nightclock").hidden = !night;
-  if (night) nightClock();
+  showClock();
   if (asleep()) {
     clearTimeout(rotateTimer); // nothing to rotate in the dark
   } else if (wasAsleep && rotation.length) {
@@ -633,7 +632,7 @@ function show(i, picked = false) {
   document.body.dataset.screen = s.name;
   [...$("dots").children].forEach((d, j) => { d.classList.toggle("on", j === current); d.hidden = hiddenNow(rotation[j].name); });
   clearTimeout(rotateTimer);
-  if (rotation.length > 1 && !asleep() && !pinned) {
+  if (rotation.length > 1 && !asleep() && !pinned && !idle) {
     const secs = picked || !s.seconds ? Math.max(s.seconds, PICKED_SECONDS) : s.seconds;
     rotateTimer = setTimeout(() => show(nextAuto(current)), secs * 1000);
   }
@@ -756,22 +755,56 @@ main();
 // At night the Pi shows only a big, dim, warm clock (and the next thing on
 // the calendar). A touch brings the normal screen back for a few minutes.
 
+// By day the Pi's screen shows the same clock (in normal colors, with
+// seconds) whenever nobody has touched it for IDLE_MS; a touch opens PiDesk.
+const IDLE_MS = 3 * 60 * 1000;
+let idle = !REMOTE; // the Pi starts on the clock
+let idleTimer = null;
+function setIdle(on) {
+  if (REMOTE || on === idle) return;
+  idle = on;
+  if (on) closeTools();
+  showClock();
+  if (!on) { idleSoon(); if (rotation.length) show(pinned ? current : 0); }
+  else clearTimeout(rotateTimer);
+}
+function idleSoon() {
+  clearTimeout(idleTimer);
+  if (!REMOTE) idleTimer = setTimeout(() => { if (!pinned) setIdle(true); else idleSoon(); }, IDLE_MS);
+}
+function showClock() {
+  const night = !REMOTE && displayState?.mode === "clock";
+  const day = !REMOTE && idle && !asleep();
+  $("nightclock").hidden = !(night || day);
+  $("nightclock").classList.toggle("day", day && !night);
+  document.body.classList.toggle("idle", day);
+  nightClock();
+}
+
 let ncTimer = null;
 function nightClock() {
   clearTimeout(ncTimer);
   if ($("nightclock").hidden) return;
-  ncTimer = setTimeout(nightClock, 20000); // first: the clock keeps ticking even if the line below fails
+  const day = $("nightclock").classList.contains("day");
   const now = new Date();
+  ncTimer = setTimeout(nightClock, day ? 1000 - now.getMilliseconds() + 5 : 20000); // first: the clock keeps ticking even if the line below fails
   $("nc-time").textContent = new Intl.DateTimeFormat("en-GB", { timeZone: cfg.timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(now);
+  if (day) {
+    $("nc-sec").textContent = new Intl.DateTimeFormat("en-GB", { timeZone: cfg.timezone, second: "2-digit" }).format(now).padStart(2, "0");
+    const date = new Intl.DateTimeFormat("en-US", { timeZone: cfg.timezone, weekday: "long", month: "long", day: "numeric" }).format(now);
+    if ($("nc-date").textContent !== date) $("nc-date").textContent = date;
+    if (now.getSeconds() % 20 && $("nc-line").textContent) return; // the line below: every 20 s
+  }
   const parts = [];
   const w = providers.weather?.data;
   if (w) parts.push(`${Math.round(w.current.temp)}°`);
   // The next timed event: later today, or tomorrow when it is still evening.
   const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: cfg.timezone, hour: "2-digit", hourCycle: "h23" }).format(now));
-  const day = hour >= 12 ? 1 : 0;
+  const timed = (d) => (dayEvents(providers.calendar, d) || []).find((e) => !e.task && e.time && !e.past && e.time !== "All day" && !e.time.startsWith("…"));
   try {
-    const ev = (dayEvents(providers.calendar, day) || []).find((e) => !e.task && e.time && !e.past && e.time !== "All day" && !e.time.startsWith("…"));
-    if (ev) parts.push(`${day ? "Tomorrow" : "Today"} ${ev.time} · ${ev.title}`);
+    let d = 0, ev = timed(0);
+    if (!ev && hour >= 12) { d = 1; ev = timed(1); }
+    if (ev) parts.push(`${d ? "Tomorrow" : "Today"} ${ev.time} · ${ev.title}`);
   } catch { /* the time matters more than the event line */ }
   $("nc-line").textContent = parts.join("  ·  ");
 }

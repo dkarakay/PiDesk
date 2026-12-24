@@ -160,6 +160,15 @@ html:not(.remote) .tr-list li { padding: 7px 0; }
 .nightclock[hidden] { display: none; }
 .nc-time { font: 400 190px/1 var(--num); letter-spacing: -.02em; }
 .nc-line { font: 400 20px var(--sans); opacity: .75; max-width: 90%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nc-row { display: flex; align-items: baseline; gap: 10px; }
+.nc-date, .nc-sec { display: none; }
+/* By day (Pi): the same clock in the page's colors, with seconds and the date. */
+.nightclock.day { background: var(--bg); color: var(--text); gap: 10px; }
+.nightclock.day .nc-date { display: block; font: 500 30px var(--sans); color: var(--muted); }
+.nightclock.day .nc-time { font-size: 210px; }
+.nightclock.day .nc-sec { display: block; font: 400 64px/1 var(--num); color: var(--muted); }
+.nightclock.day .nc-line { font-size: 24px; color: var(--muted); opacity: 1; }
+body.idle .screen, body.idle .dock { visibility: hidden; } /* nothing repaints behind the clock */
 
 /* Google Tasks among the events: a circle in the time column */
 .task .t { display: flex; align-items: center; }

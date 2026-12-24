@@ -138,7 +138,7 @@ func (c *Controller) SetNight(n NightSetting) error {
 		c.cfg.DayPercent = n.Brightness
 		c.cfg.NightPercent = max(25, n.Brightness/2)
 	}
-	if n.ClockBrightness >= 2 && n.ClockBrightness <= 100 {
+	if n.ClockBrightness >= 1 && n.ClockBrightness <= 100 {
 		c.clockPercent = n.ClockBrightness
 		if c.cfg.ClockPercent > 0 {
 			c.cfg.ClockPercent = n.ClockBrightness
@@ -316,7 +316,7 @@ func (c *Controller) step(ctx context.Context) {
 
 // Preview shows pct on the backlight for a few seconds, then goes back.
 func (c *Controller) Preview(pct int) {
-	pct = max(2, min(100, pct))
+	pct = max(1, min(100, pct))
 	c.mu.Lock()
 	c.previewPct, c.previewTill, c.quick = pct, c.now().Add(5*time.Second), true
 	c.mu.Unlock()
