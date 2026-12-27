@@ -29,8 +29,9 @@ On TVs and browsers a **ticker** runs along the bottom: top headlines, exchange 
 - **Rotation:** it cycles through a few screens of your choice; swipe or tap ‹ › to see the others.
 - **Night:** it dims in the evening and shows a dim clock overnight, or turns the screen off. A touch wakes it.
 - **Presence:** it can turn the screen off while your phone is away from home.
-- **☀ button:** screen brightness, in 5% steps.
-- **⋯ menu:** wake your PC (Wake-on-LAN), **Guest mode** (hides the Stocks page on every screen at once, until turned off), **Stay on this page** (no automatic page changes, e.g. the clock during a meeting; per device), screen off; *Display*: brightness, night brightness (previewed), night mode,
+- **☀ button:** screen brightness, in 5% steps. Night clock brightness (⋯ → Display → Night mode −/+) goes 1–10% in 1% steps.
+- **Mornings:** from sunrise until 09:00 the light theme runs at half brightness (`morning_until` in `[display]`; `"00:00"` turns this off).
+- **⋯ menu:** wake your PC (Wake-on-LAN), **Show Stocks** (the Stocks page is hidden on every screen by default; this shows it for an hour, then it hides again; **Hide Stocks now** ends it early), **Stay on this page** (no automatic page changes, e.g. the clock during a meeting; per device), screen off; *Display*: brightness, night brightness (previewed), night mode,
   night clock, light / dark; *Developer*: exit to the desktop, open a terminal, restart the Pi, reload the page,
   fetch new data.
 - **Watchdog:** if the page stops answering for 5 minutes, Chromium restarts by itself.
@@ -118,7 +119,7 @@ Share the sheet as *Anyone with the link → Viewer*, add it with `pidesk-add-al
 
 | Tab | Columns | Template |
 |---|---|---|
-| **News** | Category · Search words or feed link · Language (`tr` for Turkish) · Skip words | [`deploy/sheet/News.tsv`](deploy/sheet/News.tsv): paste into cell A1 |
+| **News** | Category · Search words or feed link · Language (`tr` for Turkish) · Skip words · Top words | [`deploy/sheet/News.tsv`](deploy/sheet/News.tsv): paste into cell A1 |
 | **Countdowns** | Event · Date · Every year | [`deploy/sheet/Countdowns.csv`](deploy/sheet/Countdowns.csv) |
 | **Albums** | Photo album links, in any cell | |
 | **Logs** | Filled by PiDesk with everything it generated | [`deploy/sheet-script.gs`](deploy/sheet-script.gs) (Apps Script) |
@@ -134,6 +135,8 @@ In the **News** tab:
 - Rows with the same **Category** share one page. "Sports" can combine football, F1 and tennis feeds,
   and they take turns.
 - **Skip words** drop headlines that mention them, e.g. `Bollywood, Tollywood`.
+- **Top words** move up to 3 headlines that mention them to the top of the category, e.g. `Şengün, Sengun` in NBA.
+- A `tr` row in an English category adds Turkish stories just for that row (e.g. `yeni şarkı` in Music).
 - A **Search words** cell becomes a Google News search.
 
 ### 5. TV app (optional)

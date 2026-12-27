@@ -48,6 +48,7 @@ type Config struct {
 	OffFrom      Clock       // start of the off window (local time)
 	OffUntil     Clock
 	OffEnabled   bool
+	MorningUntil Clock // light theme but dimmed from sunrise until this time (00:00 = off)
 	WakeFor      time.Duration
 	Lat, Lon     float64
 	Location     *time.Location
@@ -160,7 +161,7 @@ func (c *Controller) SetNight(n NightSetting) error {
 type Controller struct {
 	nightTill    time.Time // "night now" from the menu: night until this morning time
 	clockPercent int       // the night clock brightness to use when it is switched back on
-	guest        bool      // guest mode (⋯ menu)
+	privateTill  time.Time // private pages (stocks) shown until then; guest mode otherwise
 	cfg          Config
 	log          *slog.Logger
 	now          func() time.Time
@@ -237,10 +238,19 @@ func (c *Controller) Decide(t time.Time, awakeTill time.Time) State {
 	}
 	if !t.Before(rise) && t.Before(set) {
 		st.Mode, st.Brightness = Day, c.cfg.DayPercent
+		if m := t.Hour()*60 + t.Minute(); m < c.cfg.MorningUntil.minutes() {
+			st.Brightness = c.morningPercent() // early morning: light theme, but gentle
+		}
 	} else {
 		st.Mode, st.Brightness = Night, c.cfg.NightPercent
 	}
 	return st
+}
+
+// morningPercent is half the day brightness (at least 5%), never above
+// the evening level.
+func (c *Controller) morningPercent() int {
+	return min(c.cfg.DayPercent, c.cfg.NightPercent, max(5, c.cfg.DayPercent/2))
 }
 
 // inWindow reports whether t's time of day is in [from, until), which may
@@ -296,7 +306,7 @@ func (c *Controller) step(ctx context.Context) {
 	if c.now().Before(c.previewTill) && st.Brightness > 0 {
 		st.Brightness = c.previewPct
 	}
-	st.Guest = c.guest
+	st.Guest = !c.now().Before(c.privateTill)
 	from := c.applied
 	quick := c.quick
 	c.quick = false
@@ -329,10 +339,19 @@ func (c *Controller) Preview(pct int) {
 	})
 }
 
+// PrivateFor is how long private pages stay visible after guest mode is
+// turned off; then it comes back on by itself.
+const PrivateFor = time.Hour
+
 // SetGuest turns guest mode on or off; every open page hears it at once.
+// Guest mode is the normal state: turned off, it returns after PrivateFor.
 func (c *Controller) SetGuest(on bool) {
 	c.mu.Lock()
-	c.guest = on
+	if on {
+		c.privateTill = time.Time{}
+	} else {
+		c.privateTill = c.now().Add(PrivateFor)
+	}
 	c.mu.Unlock()
 	c.pokeNow()
 }
@@ -340,7 +359,7 @@ func (c *Controller) SetGuest(on bool) {
 func (c *Controller) Guest() bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.guest
+	return !c.now().Before(c.privateTill)
 }
 
 func (c *Controller) pokeNow() {

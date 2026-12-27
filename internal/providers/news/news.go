@@ -26,7 +26,15 @@ type Topic struct {
 	Search []string // keywords → Google News search feeds
 	Lang   string   // "en" (default) or "tr": language/region for searches
 	Skip   []string // headlines containing any of these words are left out
+	// SearchTR are searches in Turkish (Türkiye news), for a mostly English
+	// category that also wants some Turkish stories (say Turkish music).
+	SearchTR []string
+	Top      []string // headlines with any of these words go to the top (up to maxTop)
 }
+
+// maxTop: at most this many "top word" headlines are moved up, so one
+// name can't take over a whole category.
+const maxTop = 3
 
 type Provider struct {
 	Topics   []Topic
@@ -46,7 +54,7 @@ func (p *Provider) Interval() time.Duration { return p.Every }
 func (p *Provider) CacheKey() string {
 	var b strings.Builder
 	for _, t := range p.Topics {
-		fmt.Fprintf(&b, "%s|%v|%v|%s|%v;", t.Name, t.Feeds, t.Search, t.Lang, t.Skip)
+		fmt.Fprintf(&b, "%s|%v|%v|%s|%v|%v|%v;", t.Name, t.Feeds, t.Search, t.Lang, t.Skip, t.SearchTR, t.Top)
 	}
 	return b.String()
 }
@@ -103,6 +111,9 @@ func (p *Provider) Fetch(ctx context.Context) (any, error) {
 		for _, q := range t.Search {
 			jobs = append(jobs, job{i, GoogleNewsSearch(q, t.Lang)})
 		}
+		for _, q := range t.SearchTR {
+			jobs = append(jobs, job{i, GoogleNewsSearch(q, "tr")})
+		}
 	}
 
 	// Fetch a few feeds at a time: polite to the sites, gentle on the Pi.
@@ -148,6 +159,7 @@ func (p *Provider) Fetch(ctx context.Context) (any, error) {
 		items := interleave(byTopic[i])
 		seen := map[string]bool{}
 		kept := []Item{}
+		items = topFirst(items, t.Top)
 		for _, it := range items {
 			if p.MaxAge > 0 && it.Published != 0 && time.Unix(it.Published, 0).Before(cutoff) {
 				continue
@@ -176,6 +188,23 @@ func skipped(it Item, words []string) bool {
 		}
 	}
 	return false
+}
+
+// topFirst moves up to maxTop headlines mentioning a top word to the front
+// (newest first, as they come), keeping the rest in order.
+func topFirst(items []Item, words []string) []Item {
+	if len(words) == 0 {
+		return items
+	}
+	var top, rest []Item
+	for _, it := range items {
+		if len(top) < maxTop && skipped(it, words) {
+			top = append(top, it)
+		} else {
+			rest = append(rest, it)
+		}
+	}
+	return append(top, rest...)
 }
 
 // interleave puts each feed newest first, then takes one from each in turn
@@ -372,7 +401,10 @@ func Snippet(s string, max int) string {
 //
 //	Category | Search words or feed link | Language (tr, optional)
 //	  | Skip words (optional, comma-separated: headlines mentioning them are left out)
+//	  | Top words (optional, comma-separated: headlines mentioning them go first)
 //
+// A "tr" row in an otherwise English category searches Turkish news just
+// for that row (say Turkish music in Music).
 // Rows with the same category are merged; a cell starting with http is a
 // feed, anything else Google News search words.
 func TopicsFromRows(rows [][]string) []Topic {
@@ -381,6 +413,7 @@ func TopicsFromRows(rows [][]string) []Topic {
 	}
 	var out []Topic
 	index := map[string]int{}
+	trRow := map[int]bool{}
 	for _, r := range rows[1:] {
 		cell := func(i int) string {
 			if i < len(r) {
@@ -389,13 +422,16 @@ func TopicsFromRows(rows [][]string) []Topic {
 			return ""
 		}
 		name, src, lang := cell(0), cell(1), strings.ToLower(cell(2))
-		var skip []string
-		for _, w := range strings.Split(cell(3), ",") {
-			if w = strings.TrimSpace(w); w != "" {
-				skip = append(skip, w)
+		words := func(i int) (out []string) {
+			for _, w := range strings.Split(cell(i), ",") {
+				if w = strings.TrimSpace(w); w != "" {
+					out = append(out, w)
+				}
 			}
+			return out
 		}
-		if name == "" || (src == "" && len(skip) == 0) {
+		skip, top := words(3), words(4)
+		if name == "" || (src == "" && len(skip) == 0 && len(top) == 0) {
 			continue
 		}
 		if strings.HasPrefix(lang, "tr") || strings.HasPrefix(lang, "turk") {
@@ -407,19 +443,26 @@ func TopicsFromRows(rows [][]string) []Topic {
 		if !ok {
 			i = len(out)
 			index[strings.ToLower(name)] = i
-			out = append(out, Topic{Name: name, Lang: lang})
+			out = append(out, Topic{Name: name})
 		}
-		if lang == "tr" {
-			out[i].Lang = "tr"
-		}
+		trRow[i] = trRow[i] || lang == "tr"
 		out[i].Skip = append(out[i].Skip, skip...)
+		out[i].Top = append(out[i].Top, top...)
 		if src == "" {
 			continue
 		}
 		if strings.HasPrefix(src, "http://") || strings.HasPrefix(src, "https://") {
 			out[i].Feeds = append(out[i].Feeds, src)
+		} else if lang == "tr" {
+			out[i].SearchTR = append(out[i].SearchTR, src)
 		} else {
 			out[i].Search = append(out[i].Search, src)
+		}
+	}
+	// A category of only Turkish searches is a Turkish category.
+	for i := range out {
+		if len(out[i].Search) == 0 && trRow[i] {
+			out[i].Search, out[i].SearchTR, out[i].Lang = out[i].SearchTR, nil, "tr"
 		}
 	}
 	return out

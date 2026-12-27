@@ -53,6 +53,16 @@ func TestDecide(t *testing.T) {
 			t.Errorf("%s: got %s %d%%, want %s %d%%", tc.t.Format("15:04"), st.Mode, st.Brightness, tc.mode, tc.br)
 		}
 	}
+	// Morning: light theme but dimmed until 09:00.
+	c.cfg.MorningUntil = Clock{9, 0}
+	for _, tc := range []struct {
+		h, m, br int
+	}{{7, 30, 30}, {8, 59, 30}, {9, 0, 100}} {
+		if st := c.Decide(at(tc.h, tc.m), time.Time{}); st.Mode != Day || st.Brightness != tc.br {
+			t.Errorf("%02d:%02d morning: got %s %d%%, want day %d%%", tc.h, tc.m, st.Mode, st.Brightness, tc.br)
+		}
+	}
+	c.cfg.MorningUntil = Clock{}
 	// Touch at 03:00 wakes it for 3 minutes.
 	st := c.Decide(at(3, 1), at(3, 3))
 	if st.Mode != Night || !st.Awake || st.Brightness != 30 {

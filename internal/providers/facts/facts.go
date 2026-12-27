@@ -109,6 +109,25 @@ func (p *Provider) Fetch(ctx context.Context) (any, error) {
 	}
 	// One set of facts a day: refreshes and restarts show the same ones.
 	// Only a Gemini part that failed earlier (quota) is tried again.
+	if l := p.last; l != nil && l.Date == today && (l.Country == nil || l.State == nil) {
+		if err := p.loadLists(ctx); err == nil {
+			out := *l
+			if out.Country == nil {
+				out.Country, _ = p.pickPlace(ctx, p.countries, true)
+			}
+			if out.State == nil {
+				out.State, _ = p.pickPlace(ctx, p.states, false)
+			}
+			var notes []string // drop the old "places" failure
+			for _, n := range out.Notes {
+				if !strings.HasPrefix(n, "places") {
+					notes = append(notes, n)
+				}
+			}
+			out.Notes = notes
+			p.last = &out
+		}
+	}
 	if l := p.last; l != nil && l.Date == today {
 		if l.AI != nil || p.Gemini == nil {
 			return *l, nil
@@ -360,7 +379,12 @@ func (p *Provider) query(ctx context.Context, q string) ([]row, error) {
 		} `json:"results"`
 	}
 	u := SPARQLURL + "?query=" + url.QueryEscape(q)
-	if err := p.getJSON(ctx, u, map[string]string{"Accept": "application/sparql-results+json"}, &res); err != nil {
+	// The full country list can take Wikidata well over 20 s to build.
+	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
+	defer cancel()
+	c := *p.Client
+	c.Timeout = 0
+	if err := (&Provider{Client: &c}).getJSON(ctx, u, map[string]string{"Accept": "application/sparql-results+json"}, &res); err != nil {
 		return nil, err
 	}
 	return parseRows(res.Results.Bindings), nil

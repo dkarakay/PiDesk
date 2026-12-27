@@ -155,6 +155,7 @@ type Display struct {
 	BrightnessNight int      `toml:"brightness_night"` // percent, evening / when woken
 	OffFrom         string   `toml:"off_from"`         // "23:30"; same as off_until = never off
 	OffUntil        string   `toml:"off_until"`        // "06:30"
+	MorningUntil    string   `toml:"morning_until"`    // "09:00": dimmer from sunrise until then ("00:00" = never)
 	WakeFor         Duration `toml:"wake_for"`         // touch at night keeps it on this long
 	NightClock      int      `toml:"night_clock"`      // % backlight for the dim night clock (0 = off at night)
 }
@@ -189,7 +190,7 @@ func Default() Config {
 		Display: Display{
 			Theme: "auto", ShowSeconds: true,
 			BrightnessDay: 100, BrightnessNight: 50,
-			OffFrom: "23:30", OffUntil: "07:00", WakeFor: Duration{10 * time.Second}, NightClock: 12,
+			OffFrom: "23:30", OffUntil: "07:00", MorningUntil: "09:00", WakeFor: Duration{10 * time.Second}, NightClock: 12,
 		},
 		PiScreens: []string{"dashboard", "briefing", "photos"},
 		Weather:   Weather{Refresh: Duration{30 * time.Minute}},
@@ -341,10 +342,10 @@ func (c Config) validate() error {
 			return fmt.Errorf("display.brightness_day/night must be 1–100 (percent)")
 		}
 	}
-	for _, v := range []string{c.Display.OffFrom, c.Display.OffUntil} {
+	for _, v := range []string{c.Display.OffFrom, c.Display.OffUntil, c.Display.MorningUntil} {
 		var h, m int
 		if _, err := fmt.Sscanf(v, "%d:%d", &h, &m); err != nil || h > 23 || m > 59 {
-			return fmt.Errorf("display.off_from/off_until must look like \"23:30\", got %q", v)
+			return fmt.Errorf("display.off_from/off_until/morning_until must look like \"23:30\", got %q", v)
 		}
 	}
 	if c.Display.WakeFor.Duration < 10*time.Second {

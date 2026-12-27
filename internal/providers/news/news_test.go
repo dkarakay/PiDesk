@@ -86,3 +86,20 @@ func TestTopicsFromRows(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 }
+
+func TestTopWordsAndTurkishRows(t *testing.T) {
+	ts := TopicsFromRows([][]string{
+		{"Category", "Search words or feed link", "Language", "Skip words", "Top words"},
+		{"NBA", "https://example.com/nba", "", "", "Şengün, Sengun"},
+		{"Music", "https://example.com/music", ""},
+		{"Music", "yeni şarkı", "tr"},
+	})
+	if len(ts) != 2 || len(ts[0].Top) != 2 || len(ts[1].Feeds) != 1 || len(ts[1].Search)+len(ts[1].SearchTR) != 1 {
+		t.Fatalf("%+v", ts)
+	}
+	items := []Item{{Title: "a"}, {Title: "b"}, {Title: "Sengun scores 30"}, {Title: "c"}, {Title: "Şengün again"}}
+	got := topFirst(items, ts[0].Top)
+	if got[0].Title != "Sengun scores 30" || got[1].Title != "Şengün again" || got[2].Title != "a" {
+		t.Fatalf("%v", got)
+	}
+}

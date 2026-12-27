@@ -215,9 +215,10 @@ func main() {
 
 	offFrom, _ := display.ParseClock(cfg.Display.OffFrom) // validated by config.Load
 	offUntil, _ := display.ParseClock(cfg.Display.OffUntil)
+	morning, _ := display.ParseClock(cfg.Display.MorningUntil)
 	disp := display.New(display.Config{
 		Backlight: cfg.Display.Backlight, DayPercent: cfg.Display.BrightnessDay,
-		NightPercent: cfg.Display.BrightnessNight, OffFrom: offFrom, OffUntil: offUntil, ClockPercent: cfg.Display.NightClock,
+		NightPercent: cfg.Display.BrightnessNight, OffFrom: offFrom, OffUntil: offUntil, MorningUntil: morning, ClockPercent: cfg.Display.NightClock,
 		OffEnabled: cfg.Display.OffFrom != cfg.Display.OffUntil, WakeFor: cfg.Display.WakeFor.Duration,
 		Lat: cfg.Location.Latitude, Lon: cfg.Location.Longitude, Location: loc,
 		Hold: func() bool { // "Close display": the kiosk launcher waits while this file exists
@@ -391,28 +392,11 @@ func main() {
 		disp.Preview(p.Percent)
 		writeJSON(w, map[string]bool{"ok": true})
 	})
-	// Guest mode hides private pages (stocks) everywhere; remembered over restarts.
-	guestFile := ""
-	if *stateDir != "" {
-		guestFile = filepath.Join(*stateDir, "guest")
-		if _, err := os.Stat(guestFile); err == nil {
-			disp.SetGuest(true)
-		}
-	}
+	// Guest mode (stocks hidden) is the normal state; turning it off shows
+	// them for display.PrivateFor, and a restart hides them again.
 	mux.HandleFunc("POST /api/display/guest", func(w http.ResponseWriter, r *http.Request) {
 		on := !disp.Guest()
 		disp.SetGuest(on)
-		if guestFile != "" {
-			var err error
-			if on {
-				err = os.WriteFile(guestFile, nil, 0o644)
-			} else if err = os.Remove(guestFile); os.IsNotExist(err) {
-				err = nil
-			}
-			if err != nil {
-				log.Warn("guest mode not saved", "err", err)
-			}
-		}
 		writeJSON(w, map[string]bool{"guest": on})
 	})
 	mux.HandleFunc("POST /api/display/nightnow", func(w http.ResponseWriter, r *http.Request) {

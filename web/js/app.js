@@ -579,8 +579,8 @@ function applyDisplay(st) {
   const wasAsleep = asleep();
   const guestChanged = !!st?.guest !== !!displayState?.guest;
   displayState = st;
-  $("guestlabel").textContent = st?.guest ? "Guest mode: on" : "Guest mode: off";
-  $("guestbtn").classList.toggle("on", !!st?.guest);
+  $("guestlabel").textContent = st?.guest ? "Show Stocks (1 hour)" : "Hide Stocks now";
+  $("guestbtn").classList.toggle("on", !st?.guest);
   if (guestChanged && current >= 0 && !asleep()) show(current); // leave a page that is now hidden
   applyTheme();
   document.body.classList.toggle("asleep", asleep());
