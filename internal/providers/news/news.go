@@ -76,7 +76,11 @@ type Item struct {
 	Published int64  `json:"published"`         // unix seconds, 0 if unknown
 	Snippet   string `json:"snippet,omitempty"` // first lines of the article (for the briefing)
 	Image     string `json:"image,omitempty"`   // the story's picture, when the feed has one
+	Link      string `json:"link,omitempty"`    // the story (for the briefing to read it)
 }
+
+// notNews: TV guides and "how to watch" posts, left out of every category.
+var notNews = regexp.MustCompile(`(?i)(how to watch|where to watch|live ?stream|watch live|tv schedule|canlı izle|yayın akışı|hangi kanalda|şifresiz izle|maçı izle)`)
 
 // GoogleNewsSearch builds a Google News RSS search URL for a keyword.
 func GoogleNewsSearch(query, lang string) string {
@@ -284,8 +288,8 @@ func (p *Provider) fetchFeed(ctx context.Context, u string) ([]Item, error) {
 		if !googleNews { // Google News descriptions only repeat the headline
 			snippet = Snippet(e.Description, 300)
 		}
-		if title != "" {
-			items = append(items, Item{Title: title, Source: src, Published: pub, Snippet: snippet, Image: imageOf(e)})
+		if title != "" && !notNews.MatchString(title) {
+			items = append(items, Item{Title: title, Source: src, Published: pub, Snippet: snippet, Image: imageOf(e), Link: strings.TrimSpace(e.Link)})
 		}
 	}
 	return items, nil
@@ -413,7 +417,7 @@ func TopicsFromRows(rows [][]string) []Topic {
 	}
 	var out []Topic
 	index := map[string]int{}
-	trRow := map[int]bool{}
+	enRow := map[int]bool{} // a category with any non-Turkish row stays English
 	for _, r := range rows[1:] {
 		cell := func(i int) string {
 			if i < len(r) {
@@ -445,7 +449,7 @@ func TopicsFromRows(rows [][]string) []Topic {
 			index[strings.ToLower(name)] = i
 			out = append(out, Topic{Name: name})
 		}
-		trRow[i] = trRow[i] || lang == "tr"
+		enRow[i] = enRow[i] || lang != "tr"
 		out[i].Skip = append(out[i].Skip, skip...)
 		out[i].Top = append(out[i].Top, top...)
 		if src == "" {
@@ -461,7 +465,7 @@ func TopicsFromRows(rows [][]string) []Topic {
 	}
 	// A category of only Turkish searches is a Turkish category.
 	for i := range out {
-		if len(out[i].Search) == 0 && trRow[i] {
+		if !enRow[i] {
 			out[i].Search, out[i].SearchTR, out[i].Lang = out[i].SearchTR, nil, "tr"
 		}
 	}

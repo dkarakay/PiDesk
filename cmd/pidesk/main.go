@@ -23,6 +23,7 @@ import (
 	"time"
 	_ "time/tzdata" // time zones even on a minimal OS
 
+	"pidesk/internal/article"
 	"pidesk/internal/config"
 	"pidesk/internal/display"
 	"pidesk/internal/history"
@@ -156,6 +157,7 @@ func main() {
 				return n, env.FetchedAt, ok
 			},
 			Log: log, Times: cfg.Briefing.Times, Loc: loc,
+			Read: (&article.Reader{Client: &http.Client{}}).Text,
 			Prev: func() (json.RawMessage, bool) {
 				env, ok := h.Snapshot()["briefing"]
 				if !ok || env.Data == nil {

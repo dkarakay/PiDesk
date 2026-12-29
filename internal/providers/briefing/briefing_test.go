@@ -28,7 +28,7 @@ func TestKeepsUnchangedCategories(t *testing.T) {
 		prompt := req.Contents[0].Parts[0].Text
 		var topics []map[string]any
 		for _, name := range []string{"World", "Tech"} {
-			if strings.Contains(prompt, "## "+name+"\n") {
+			if strings.Contains(prompt, "## "+name+" [") {
 				asked = append(asked, name)
 				topics = append(topics, map[string]any{"topic": name, "items": []map[string]any{{"headline": name + " story", "summary": "s", "ref": 1}}})
 			}

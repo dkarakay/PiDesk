@@ -23,7 +23,7 @@
 .bf-list li { padding: 5px 0; border-top: 1px solid var(--line); }
 .bf-list .tp { font: 600 11px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
 .bf-list .hl { font: 600 16px/1.25 var(--sans); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.bf-list .sm { font: 400 13.5px/1.3 var(--sans); color: var(--muted); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.bf-list .sm { font: 400 13.5px/1.3 var(--sans); color: var(--muted); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .bf-list.swap { animation: newsIn .6s ease; }
 .bf-empty { color: var(--muted); font-size: 18px; margin: auto 0; }
 

@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"sort"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -117,6 +118,9 @@ type Provider struct {
 	Times   []string // "07:00", "18:00": when to write a fresh one (local time)
 	Loc     *time.Location
 	Now     func() time.Time
+	// Read returns the start of the article behind a story's link ("" when
+	// it cannot be read), so Gemini writes from the article, not the headline.
+	Read func(ctx context.Context, link string) string
 
 	force atomic.Bool // "rewrite now": ignore the times and the kept summaries once
 
@@ -126,8 +130,11 @@ type Provider struct {
 
 func (p *Provider) ID() string              { return "briefing" }
 func (p *Provider) Interval() time.Duration { return 15 * time.Minute } // a cheap check; Gemini only at Times
-func (p *Provider) Timeout() time.Duration  { return 4 * time.Minute }
-func (p *Provider) CacheKey() string        { return "v5" }
+func (p *Provider) Timeout() time.Duration  { return 12 * time.Minute } // reading the articles on slow Wi-Fi
+func (p *Provider) CacheKey() string        { return "v6" }
+
+// perTopic: stories per category given to Gemini (and articles read).
+const perTopic = 8
 
 func (p *Provider) Fetch(ctx context.Context) (any, error) {
 	n, at, ok := p.News()
@@ -154,19 +161,32 @@ func (p *Provider) Fetch(ctx context.Context) (any, error) {
 		return *p.last, nil // same headlines as last time: no need to ask again
 	}
 	prompt := `You write the "Today" news briefing for a home wall display, read at a glance.
-Below are current news items grouped by topic ([number] headline | source | snippet).
+Below are current news items grouped by topic: [number] headline | source, then "text:" with the start
+of the article when it could be read.
 Write:
 - "overview": one English sentence (max 140 characters) on the most important thing happening today;
   prefer a story that is not about deaths, violence or disasters unless nothing else matters as much.
 - "topics": one entry per topic below, in the same order and with exactly the same topic name.
-  For each, give exactly 5 stories: the 5 most important or interesting ones (merge duplicates of the
-  same story; give fewer only if the topic has fewer than 5 different stories).
+  For each, give exactly 5 stories: the 5 most important or interesting ones. Each must be a different
+  story: several items about the same event (one match, one transfer) are ONE story, merged into one
+  summary with the best facts; give fewer only if the topic has fewer than 5 different real stories.
   Each story has:
-  - "headline": a clear, neutral headline, max 60 characters, no clickbait (rewrite vague or teaser headlines).
-  - "summary": one plain sentence, max 120 characters, saying what happened and why it matters.
+  - "headline": max 60 characters. Say what actually happened and name who: the person, team, company
+    or country. Never a teaser or a question ("X makes transfer choice" is wrong: say which player,
+    which club; "AI solves huge problem" is wrong: say whose AI and what it did).
+  - "summary": one or two plain sentences, max 160 characters, with the concrete facts from the text:
+    who, what, where, when, and the key number (score, fee, amount, date). No vague words like
+    "a player", "a club", "a company", "reportedly makes a decision": name them or leave the story out.
   - "ref": the [number] of the item the story is mainly based on.
   - "grim": true if the story is mainly about deaths, killings, violence, war, accidents or disasters.
-  Topics marked [Turkish] are written in Turkish; all others in English (translate if needed).
+  Not news, leave out: TV listings, "how to watch" or streaming guides, betting tips, quizzes,
+  shopping deals, video-game simulations or predictions (e.g. Football Manager), and live blogs
+  with no result. In "Football" topics, football means soccer: leave out American football (NFL). For a live blog or match report, give the result
+  (score and who scored) as the story. If a game is still to come, say when and on which channel
+  when the text says so.
+  Prefer items with article text; use a headline-only item only if it is clear on its own.
+  Each topic says its language: [write in Turkish] or [write in English]; write that topic's
+  headlines and summaries in that language, whatever language its items are in (translate if needed).
 Use ONLY the information given below; never add facts, numbers or names that are not in it.
 No emojis.
 
@@ -235,6 +255,7 @@ No emojis.
 	if !newOverview {
 		b.Overview = p.last.Overview
 	}
+	texts := p.readArticles(ctx, todo)
 	written := map[string]bool{}
 	var firstErr error
 	head := prompt[:len(prompt)-len(input)]
@@ -248,6 +269,7 @@ No emojis.
 		if start > 0 {
 			sleepCtx(ctx, 10*time.Second) // gentle on Gemini's per-minute limit
 		}
+		in = inputWith(part, texts)
 		var got Briefing
 		err := p.Gemini.JSON(ctx, head+in, schema, 0.3, &got)
 		if err != nil && !errors.Is(err, facts.ErrQuota) { // one retry after a pause (a busy model); never on quota
@@ -267,7 +289,7 @@ No emojis.
 			b.Overview = got.Overview
 		}
 		for i := range got.Topics {
-			got.Topics[i].Topic = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(got.Topics[i].Topic), "[Turkish]"))
+			got.Topics[i].Topic = strings.TrimSpace(trimMark(got.Topics[i].Topic))
 			for _, src := range part.Topics {
 				if strings.EqualFold(src.Name, got.Topics[i].Topic) {
 					got.Topics[i].At, got.Topics[i].Seen = now.Unix(), seen(src)
@@ -285,7 +307,7 @@ No emojis.
 	}
 	kept := b.Topics[:0]
 	for _, t := range b.Topics {
-		t.Topic = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(t.Topic), "[Turkish]"))
+		t.Topic = strings.TrimSpace(trimMark(t.Topic))
 		if len(t.Items) > 5 {
 			t.Items = t.Items[:5]
 		}
@@ -360,27 +382,78 @@ No emojis.
 	return b, nil
 }
 
-// Input renders the news for the prompt: newest items per topic, short.
-func Input(n news.News) string {
+// readArticles reads the articles behind the top stories of the categories
+// about to be written, a few at a time, within a time limit.
+func (p *Provider) readArticles(ctx context.Context, topics []news.TopicItems) map[string]string {
+	out := map[string]string{}
+	if p.Read == nil {
+		return out
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+	defer cancel()
+	var links []string
+	for _, t := range topics {
+		for i, it := range t.Items {
+			if i == perTopic {
+				break
+			}
+			if it.Link != "" {
+				links = append(links, it.Link)
+			}
+		}
+	}
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, 4)
+	for _, l := range links {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			rctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+			defer cancel()
+			if t := p.Read(rctx, l); t != "" {
+				mu.Lock()
+				out[l] = t
+				mu.Unlock()
+			}
+		}()
+	}
+	wg.Wait()
+	if p.Log != nil {
+		p.Log.Info("briefing: articles read", "read", len(out), "of", len(links))
+	}
+	return out
+}
+
+// Input renders the news (headlines only): its hash says whether anything changed.
+func Input(n news.News) string { return inputWith(n, nil) }
+
+// inputWith renders the news for the prompt, with article text where read.
+func inputWith(n news.News, texts map[string]string) string {
 	var sb strings.Builder
 	for _, t := range n.Topics {
 		if len(t.Items) == 0 {
 			continue
 		}
-		mark := ""
+		mark := " [write in English]"
 		if t.Lang == "tr" {
-			mark = " [Turkish]"
+			mark = " [write in Turkish]"
 		}
 		fmt.Fprintf(&sb, "## %s%s\n", t.Name, mark)
 		for i, it := range t.Items {
-			if i == 10 {
+			if i == perTopic {
 				break
 			}
-			line := fmt.Sprintf("[%d] %s | %s", i+1, it.Title, it.Source)
-			if it.Snippet != "" {
-				line += " | " + it.Snippet
+			fmt.Fprintf(&sb, "- [%d] %s | %s\n", i+1, it.Title, it.Source)
+			text := texts[it.Link]
+			if text == "" {
+				text = it.Snippet
 			}
-			sb.WriteString("- " + line + "\n")
+			if text != "" {
+				sb.WriteString("  text: " + text + "\n")
+			}
 		}
 		sb.WriteString("\n")
 	}
@@ -394,6 +467,15 @@ func FromRaw(raw json.RawMessage) (news.News, bool) {
 		return n, false
 	}
 	return n, true
+}
+
+// trimMark drops a language mark Gemini may copy into the topic name.
+func trimMark(s string) string {
+	s = strings.TrimSpace(s)
+	for _, m := range []string{"[write in Turkish]", "[write in English]", "[Turkish]"} {
+		s = strings.TrimSuffix(s, m)
+	}
+	return strings.TrimSpace(s)
 }
 
 func (p *Provider) logf(msg string, args ...any) {

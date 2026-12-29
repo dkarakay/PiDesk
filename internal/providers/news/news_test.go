@@ -94,7 +94,7 @@ func TestTopWordsAndTurkishRows(t *testing.T) {
 		{"Music", "https://example.com/music", ""},
 		{"Music", "yeni şarkı", "tr"},
 	})
-	if len(ts) != 2 || len(ts[0].Top) != 2 || len(ts[1].Feeds) != 1 || len(ts[1].Search)+len(ts[1].SearchTR) != 1 {
+	if len(ts) != 2 || len(ts[0].Top) != 2 || ts[1].Lang != "" || len(ts[1].SearchTR) != 1 || len(ts[1].Search) != 0 {
 		t.Fatalf("%+v", ts)
 	}
 	items := []Item{{Title: "a"}, {Title: "b"}, {Title: "Sengun scores 30"}, {Title: "c"}, {Title: "Şengün again"}}
