@@ -49,9 +49,9 @@ body.asleep .screen, body.asleep .dock { opacity: 0 !important; }
 :root { --dock: 64px; }
 .dock { position: fixed; right: 0; top: 0; width: var(--dock); height: var(--H); z-index: 40;
   display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 8px 8px 0; }
-.dk { width: 56px; height: 50px; border: 1px solid var(--line); border-radius: 12px; background: var(--card);
+.dk { width: 56px; height: 44px; border: 1px solid var(--line); border-radius: 12px; background: var(--card);
   padding: 12px; flex: none; display: grid; place-items: center; }
-.dk.big { height: auto; flex: 0 1 112px; min-height: 52px; } /* ‹ › give up room when the dock is full */
+.dk.big { height: auto; flex: 0 1 104px; min-height: 46px; } /* ‹ › give up room when the dock is full */
 .dk svg { width: 26px; height: 26px; fill: none; stroke: var(--muted); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .dk.big svg { width: 34px; height: 34px; stroke: var(--text); stroke-width: 2.6; }
 .dk:active { background: var(--line); }
@@ -62,6 +62,8 @@ body.asleep .screen, body.asleep .dock { opacity: 0 !important; }
 .tl.spin svg { animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .dk-gap { flex: 1; }
+/* the time, always in view at the top of the dock */
+.dk-time { width: 56px; flex: none; text-align: center; font: 600 19px/1 var(--sans); color: var(--text); padding: 6px 0 2px; letter-spacing: -0.5px; }
 .themebtn .half, #themebtn .half { fill: var(--muted); stroke: none; }
 /* which screen: small vertical dots between the arrows */
 .dots { display: flex; flex-direction: column; gap: 7px; padding: 4px 0; }

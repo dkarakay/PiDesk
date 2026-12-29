@@ -58,6 +58,7 @@ let lastMinute = "";
 function tick() {
   const now = new Date();
   const hm = fmt.hm.format(now);
+  $("dktime").textContent = hm;
   if (hm !== lastMinute) {
     lastMinute = hm;
     renderCalendar(providers.calendar, cfg);
@@ -341,9 +342,10 @@ function startRotation() {
   });
   $("morebtn").addEventListener("pointerup", () => { if (!asleep()) ($("tools").hidden ? openTools() : closeTools()); });
   // Most buttons close the menu; the panel switches, brightness and the toggles keep it open.
-  for (const b of $("tools").querySelectorAll("button:not(#pcbtn):not(#displaybtn):not(#devbtn):not(.back):not(#nightstyle):not(#themebtn):not(#rebootbtn):not(.br)")) b.addEventListener("pointerup", () => setTimeout(closeTools, 300));
+  for (const b of $("tools").querySelectorAll("button:not(#pcbtn):not(#llmbtn):not(#displaybtn):not(#devbtn):not(.back):not(#nightstyle):not(#themebtn):not(#rebootbtn):not(.br)")) b.addEventListener("pointerup", () => setTimeout(closeTools, 300));
   for (const id of ["nightstyle", "themebtn"]) $(id).addEventListener("pointerup", () => openTools());
   setupPC();
+  setupLLM();
   $("sleepbtn").addEventListener("pointerup", () => {
     if (!asleep()) fetch("/api/display/sleep", { method: "POST" }).catch(() => {});
   });
@@ -458,6 +460,46 @@ function startStats() {
   };
   poll();
   return setInterval(poll, 2000);
+}
+
+// ------------------------------------------------------- the PC's LLM --
+// Start / stop the local LLM on the PC (it wakes the PC first). A helper on
+// the PC does the work; the button shows how far it got.
+
+const LLM_LABELS = {
+  off: "Start LLM", waking: "Waking PC…", starting: "LLM starting…",
+  ready: "LLM ready · tap to stop", stopping: "Stopping LLM…",
+};
+let llmState = "off";
+let llmTimer = null;
+
+async function llmStatus() {
+  clearTimeout(llmTimer);
+  try {
+    const st = await (await fetch("/api/llm")).json();
+    llmState = st.state;
+    $("llmlabel").textContent = st.error && st.state === "off" ? `${st.error} · retry` : (LLM_LABELS[st.state] || "Start LLM");
+    $("llmbtn").classList.toggle("pc-on", st.state === "ready");
+    $("llmbtn").classList.toggle("busy", ["waking", "starting", "stopping"].includes(st.state));
+  } catch {}
+  // While the menu is open, follow along.
+  if (!$("tools").hidden) llmTimer = setTimeout(llmStatus, 3000);
+}
+
+function setupLLM() {
+  if (!cfg.llm) return;
+  $("llmbtn").hidden = false;
+  $("morebtn").addEventListener("pointerup", () => { if (!$("tools").hidden) llmStatus(); });
+  $("llmbtn").addEventListener("pointerup", async () => {
+    if (asleep() || !["off", "ready"].includes(llmState)) return;
+    const cmd = llmState === "ready" ? "stop" : "start";
+    if (cmd === "stop" && !confirm("Stop the LLM? (frees the GPU)")) return;
+    clearTimeout(toolsTimer);
+    toolsTimer = setTimeout(closeTools, 60000); // a minute to watch it start
+    $("llmlabel").textContent = cmd === "start" ? "Asking…" : "Stopping LLM…";
+    await fetch(`/api/llm/${cmd}`, { method: "POST" }).catch(() => {});
+    llmStatus();
+  });
 }
 
 // ------------------------------------------------------------ wake the PC --

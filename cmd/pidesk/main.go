@@ -25,6 +25,7 @@ import (
 
 	"pidesk/internal/article"
 	"pidesk/internal/config"
+	"pidesk/internal/llmctl"
 	"pidesk/internal/display"
 	"pidesk/internal/history"
 	"pidesk/internal/hub"
@@ -441,6 +442,41 @@ func main() {
 			log.Info("wake-on-lan sent", "pc", pc.Name)
 			writeJSON(w, map[string]bool{"ok": true})
 		})
+		// The local LLM on the PC: the ⋯ menu asks, a helper on the PC polls.
+		if *stateDir != "" {
+			if llm, err := llmctl.New(*stateDir); err != nil {
+				log.Warn("llm control off", "err", err)
+			} else {
+				llmControl = true
+				mux.HandleFunc("GET /api/llm", func(w http.ResponseWriter, r *http.Request) {
+					writeJSON(w, llm.Status())
+				})
+				mux.HandleFunc("POST /api/llm/{cmd}", func(w http.ResponseWriter, r *http.Request) {
+					cmd := r.PathValue("cmd")
+					if cmd != "start" && cmd != "stop" {
+						http.NotFound(w, r)
+						return
+					}
+					if cmd == "start" && !llm.Status().Helper { // PC asleep or off: wake it first
+						if err := wol.Send(mac, pc.Broadcast); err != nil {
+							log.Warn("wake-on-lan", "err", err)
+						}
+					}
+					llm.Request(cmd)
+					log.Info("llm requested", "cmd", cmd)
+					writeJSON(w, llm.Status())
+				})
+				// The PC helper: reports the state, gets the next command.
+				mux.HandleFunc("GET /api/llm/next", func(w http.ResponseWriter, r *http.Request) {
+					if !llm.Authorized(r.Header.Get("X-PiDesk-Token")) {
+						http.Error(w, "forbidden", http.StatusForbidden)
+						return
+					}
+					id, cmd := llm.Next(r.URL.Query().Get("state"))
+					writeJSON(w, map[string]any{"id": id, "cmd": cmd})
+				})
+			}
+		}
 	}
 	// Away / home, e.g. from iPhone Shortcuts: screen off until home again.
 	mux.HandleFunc("POST /api/display/away", func(w http.ResponseWriter, r *http.Request) {
@@ -515,9 +551,11 @@ type clientConfig struct {
 	LocalPhotos bool            `json:"localPhotos"`
 	PhotoSecs   int             `json:"photoSeconds"`
 	PC          string          `json:"pc,omitempty"` // name of the PC the ⋯ menu can wake
+	LLM         bool            `json:"llm,omitempty"` // the ⋯ menu can start the PC's LLM
 }
 
 var localPhotos bool // set in main when a state dir keeps photo copies
+var llmControl bool  // set in main when the LLM start/stop button works
 
 func publicConfig(c config.Config) clientConfig {
 	return clientConfig{
@@ -528,7 +566,7 @@ func publicConfig(c config.Config) clientConfig {
 		HasPhotos:   len(c.Secrets.Photos.Albums) > 0 || c.SheetLink() != "",
 		HasBriefing: c.Secrets.Gemini.APIKey != "" && len(c.News.Topics) > 0,
 		PhotoSecs:   c.Photos.Seconds, LocalPhotos: localPhotos,
-		PC: pcName(c.PC),
+		PC: pcName(c.PC), LLM: llmControl,
 	}
 }
 

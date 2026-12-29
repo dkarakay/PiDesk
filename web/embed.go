@@ -3,5 +3,5 @@ package web
 
 import "embed"
 
-//go:embed index.html manifest.json icon.svg icon-192.png icon-512.png css js fonts
+//go:embed index.html m.html manifest.json icon.svg icon-192.png icon-512.png css js fonts
 var FS embed.FS

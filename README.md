@@ -31,7 +31,7 @@ On TVs and browsers a **ticker** runs along the bottom: top headlines, exchange 
 - **Presence:** it can turn the screen off while your phone is away from home.
 - **☀ button:** screen brightness, in 5% steps. Night clock brightness (⋯ → Display → Night mode −/+) goes 1–10% in 1% steps.
 - **Mornings:** from sunrise until 09:00 the light theme runs at half brightness (`morning_until` in `[display]`; `"00:00"` turns this off).
-- **⋯ menu:** wake your PC (Wake-on-LAN), **Show Stocks** (the Stocks page is hidden on every screen by default; this shows it for an hour, then it hides again; **Hide Stocks now** ends it early), **Stay on this page** (no automatic page changes, e.g. the clock during a meeting; per device), screen off; *Display*: brightness, night brightness (previewed), night mode,
+- **⋯ menu:** wake your PC (Wake-on-LAN), **Start LLM** (wakes the PC and starts the local LLM; shows starting → ready; tap again to stop — needs the PC helper, see `deploy/pc/pidesk-llm-helper.sh`), *Display → **Show Stocks*** (the Stocks page is hidden on every screen by default; this shows it for an hour, then it hides again; **Hide Stocks now** ends it early), **Stay on this page** (no automatic page changes, e.g. the clock during a meeting; per device), screen off; *Display*: brightness, night brightness (previewed), night mode,
   night clock, light / dark; *Developer*: exit to the desktop, open a terminal, restart the Pi, reload the page,
   fetch new data.
 - **Watchdog:** if the page stops answering for 5 minutes, Chromium restarts by itself.
@@ -176,7 +176,7 @@ make status   # service and memory on the Pi
 make shot     # screenshot of the real Pi screen -> .cache/pi-screen.png
 ```
 
-Add `?remote=1` to the address for the TV layout, `?nightclock` for a preview of the night clock, and
+On a phone held upright the address opens a phone page (`m.html`: controls, weather, calendar, tasks, Today, scores, stocks); its "Full view" link (`?full=1`) shows the normal page. Add `?remote=1` to the address for the TV layout, `?nightclock` for a preview of the night clock, and
 `?alertdemo` for sample alerts.
 
 ### Project layout
