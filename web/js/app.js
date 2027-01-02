@@ -120,7 +120,7 @@ function sunTimes() {
 }
 
 function autoTheme() {
-  if (displayState) return displayState.mode === "day" ? "light" : "dark";
+  if (displayState) return displayState.mode === "day" && !displayState.morning ? "light" : "dark"; // dark all morning: gentler
   const sun = sunTimes();
   const now = Date.now();
   if (sun) return now >= sun.rise && now < sun.set ? "light" : "dark";
@@ -149,7 +149,7 @@ function applyTheme() {
   let day;
   if (displayState) {
     // The server decides (same sunrise/sunset that drives the backlight).
-    return setTheme(displayState.mode === "day" ? "light" : "dark", `display:${displayState.mode}`);
+    return setTheme(displayState.mode === "day" && !displayState.morning ? "light" : "dark", `display:${displayState.mode}${displayState.morning ? " morning" : ""}`);
   } else if (sun) {
     day = now >= sun.rise && now < sun.set;
   } else {
@@ -282,17 +282,21 @@ function startRotation() {
     brSend = setTimeout(() => { setNight({ ...(displayState?.night || n), brightness: brWant }); brWant = null; }, 250);
   };
   // Night brightness (the night clock): each tap shows it for 5 s, then saves it.
-  let nbSend = null, nbWant = null;
+  // Night clock (1–10 %) and morning (1–20 %) brightness: steps of 1, each
+  // shown on the screen for a few seconds, then saved.
+  let nbSend = null;
+  const nbWant = {};
   for (const b of document.querySelectorAll(".br.nb")) b.addEventListener("pointerup", (e) => {
     e.stopPropagation();
     if (asleep()) return;
+    const k = b.dataset.k, top = Number(b.dataset.max);
     const n = displayState?.night || { from: "23:30", until: "07:00", clock: true };
-    nbWant = Math.max(1, Math.min(10, Math.min(10, nbWant ?? n.clockBrightness ?? 5) + Number(b.dataset.d))); // night: 1–10 %, steps of 1
-    $("nbval").textContent = nbWant + "%";
+    nbWant[k] = Math.max(1, Math.min(top, Math.min(top, nbWant[k] ?? n[k] ?? 5) + Number(b.dataset.d)));
+    $(b.dataset.v).textContent = nbWant[k] + "%";
     openTools();
-    fetch("/api/display/preview", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ percent: nbWant }) }).catch(() => {});
+    fetch("/api/display/preview", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ percent: nbWant[k] }) }).catch(() => {});
     clearTimeout(nbSend);
-    nbSend = setTimeout(() => { setNight({ ...(displayState?.night || n), clockBrightness: nbWant }); nbWant = null; }, 400);
+    nbSend = setTimeout(() => { setNight({ ...(displayState?.night || n), ...nbWant }); for (const x in nbWant) delete nbWant[x]; }, 400);
   });
   for (const b of document.querySelectorAll(".br:not(.nb)")) b.addEventListener("pointerup", (e) => { e.stopPropagation(); bright(Number(b.dataset.d)); });
   // Reload page: only this screen starts over (no new data is fetched).
@@ -859,6 +863,7 @@ function nightLabels(n) {
   $("nightstylelabel").textContent = n.clock ? "At night: clock" : "At night: screen off";
   if (n.brightness) for (const v of document.querySelectorAll(".brval")) v.textContent = `${n.brightness}%`;
   if (n.clockBrightness) $("nbval").textContent = `${n.clockBrightness}%`;
+  if (n.morningBrightness) $("mbval").textContent = `${n.morningBrightness}%`;
 }
 
 async function setNight(n) {

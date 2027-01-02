@@ -25,10 +25,10 @@ import (
 
 	"pidesk/internal/article"
 	"pidesk/internal/config"
-	"pidesk/internal/llmctl"
 	"pidesk/internal/display"
 	"pidesk/internal/history"
 	"pidesk/internal/hub"
+	"pidesk/internal/llmctl"
 	"pidesk/internal/presence"
 	"pidesk/internal/providers/alerts"
 	"pidesk/internal/providers/briefing"
@@ -221,7 +221,7 @@ func main() {
 	morning, _ := display.ParseClock(cfg.Display.MorningUntil)
 	disp := display.New(display.Config{
 		Backlight: cfg.Display.Backlight, DayPercent: cfg.Display.BrightnessDay,
-		NightPercent: cfg.Display.BrightnessNight, OffFrom: offFrom, OffUntil: offUntil, MorningUntil: morning, ClockPercent: cfg.Display.NightClock,
+		NightPercent: cfg.Display.BrightnessNight, OffFrom: offFrom, OffUntil: offUntil, MorningUntil: morning, MorningPercent: cfg.Display.BrightnessMorning, ClockPercent: cfg.Display.NightClock,
 		OffEnabled: cfg.Display.OffFrom != cfg.Display.OffUntil, WakeFor: cfg.Display.WakeFor.Duration,
 		Lat: cfg.Location.Latitude, Lon: cfg.Location.Longitude, Location: loc,
 		Hold: func() bool { // "Close display": the kiosk launcher waits while this file exists
@@ -550,7 +550,7 @@ type clientConfig struct {
 	HasBriefing bool            `json:"hasBriefing"`
 	LocalPhotos bool            `json:"localPhotos"`
 	PhotoSecs   int             `json:"photoSeconds"`
-	PC          string          `json:"pc,omitempty"` // name of the PC the ⋯ menu can wake
+	PC          string          `json:"pc,omitempty"`  // name of the PC the ⋯ menu can wake
 	LLM         bool            `json:"llm,omitempty"` // the ⋯ menu can start the PC's LLM
 }
 

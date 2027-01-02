@@ -150,14 +150,15 @@ type Display struct {
 	ShowSeconds bool   `toml:"show_seconds"`
 	ShowStats   bool   `toml:"show_stats"` // test overlay: power, temp, CPU, memory
 
-	Backlight       string   `toml:"backlight"`        // sysfs dir; "" = auto-detect
-	BrightnessDay   int      `toml:"brightness_day"`   // percent, sunrise → sunset
-	BrightnessNight int      `toml:"brightness_night"` // percent, evening / when woken
-	OffFrom         string   `toml:"off_from"`         // "23:30"; same as off_until = never off
-	OffUntil        string   `toml:"off_until"`        // "06:30"
-	MorningUntil    string   `toml:"morning_until"`    // "09:00": dimmer from sunrise until then ("00:00" = never)
-	WakeFor         Duration `toml:"wake_for"`         // touch at night keeps it on this long
-	NightClock      int      `toml:"night_clock"`      // % backlight for the dim night clock (0 = off at night)
+	Backlight         string   `toml:"backlight"`          // sysfs dir; "" = auto-detect
+	BrightnessDay     int      `toml:"brightness_day"`     // percent, sunrise → sunset
+	BrightnessNight   int      `toml:"brightness_night"`   // percent, evening / when woken
+	OffFrom           string   `toml:"off_from"`           // "23:30"; same as off_until = never off
+	OffUntil          string   `toml:"off_until"`          // "06:30"
+	MorningUntil      string   `toml:"morning_until"`      // "10:00": dimmer from the end of the night until then ("00:00" = never)
+	BrightnessMorning int      `toml:"brightness_morning"` // percent in the morning (also ⋯ → Display → Morning)
+	WakeFor           Duration `toml:"wake_for"`           // touch at night keeps it on this long
+	NightClock        int      `toml:"night_clock"`        // % backlight for the dim night clock (0 = off at night)
 }
 
 type Weather struct {
@@ -190,7 +191,7 @@ func Default() Config {
 		Display: Display{
 			Theme: "auto", ShowSeconds: true,
 			BrightnessDay: 100, BrightnessNight: 50,
-			OffFrom: "23:30", OffUntil: "07:00", MorningUntil: "09:00", WakeFor: Duration{10 * time.Second}, NightClock: 12,
+			OffFrom: "23:30", OffUntil: "07:00", MorningUntil: "10:00", BrightnessMorning: 8, WakeFor: Duration{10 * time.Second}, NightClock: 12,
 		},
 		PiScreens: []string{"dashboard", "briefing", "photos"},
 		Weather:   Weather{Refresh: Duration{30 * time.Minute}},

@@ -30,7 +30,7 @@ On TVs and browsers a **ticker** runs along the bottom: top headlines, exchange 
 - **Night:** it dims in the evening and shows a dim clock overnight, or turns the screen off. A touch wakes it.
 - **Presence:** it can turn the screen off while your phone is away from home.
 - **☀ button:** screen brightness, in 5% steps. Night clock brightness (⋯ → Display → Night mode −/+) goes 1–10% in 1% steps.
-- **Mornings:** from sunrise until 09:00 the light theme runs at half brightness (`morning_until` in `[display]`; `"00:00"` turns this off).
+- **Mornings:** from the end of the night until 10:00 the screen stays dim and dark-themed (8% by default; ⋯ → Display → Morning −/+, 1–20%). `morning_until` in `[display]` sets the time (`"00:00"` turns this off).
 - **⋯ menu:** wake your PC (Wake-on-LAN), **Start LLM** (wakes the PC and starts the local LLM; shows starting → ready; tap again to stop — needs the PC helper, see `deploy/pc/pidesk-llm-helper.sh`), *Display → **Show Stocks*** (the Stocks page is hidden on every screen by default; this shows it for an hour, then it hides again; **Hide Stocks now** ends it early), **Stay on this page** (no automatic page changes, e.g. the clock during a meeting; per device), screen off; *Display*: brightness, night brightness (previewed), night mode,
   night clock, light / dark; *Developer*: exit to the desktop, open a terminal, restart the Pi, reload the page,
   fetch new data.

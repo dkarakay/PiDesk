@@ -57,12 +57,26 @@ func TestDecide(t *testing.T) {
 	c.cfg.MorningUntil = Clock{9, 0}
 	for _, tc := range []struct {
 		h, m, br int
-	}{{7, 30, 30}, {8, 59, 30}, {9, 0, 100}} {
+	}{{7, 30, 50}, {8, 59, 50}, {9, 0, 100}} {
 		if st := c.Decide(at(tc.h, tc.m), time.Time{}); st.Mode != Day || st.Brightness != tc.br {
 			t.Errorf("%02d:%02d morning: got %s %d%%, want day %d%%", tc.h, tc.m, st.Mode, st.Brightness, tc.br)
 		}
 	}
-	c.cfg.MorningUntil = Clock{}
+	// A set morning brightness, also before sunrise (dark theme), never above the day's.
+	c.cfg.MorningPercent = 8
+	if st := c.Decide(at(6, 45), time.Time{}); st.Mode != Night || st.Brightness != 8 {
+		t.Errorf("06:45: %s %d%%", st.Mode, st.Brightness)
+	}
+	if st := c.Decide(at(8, 0), time.Time{}); st.Brightness != 8 || !st.Morning {
+		t.Errorf("08:00: %d%%", st.Brightness)
+	}
+	c.cfg.MorningPercent, c.cfg.MorningUntil = 0, Clock{}
+	// Evening never brighter than the day.
+	c.cfg.DayPercent, c.cfg.NightPercent = 10, evening(10)
+	if st := c.Decide(at(18, 0), time.Time{}); st.Brightness != 10 {
+		t.Errorf("evening with a dim day: %d%%", st.Brightness)
+	}
+	c.cfg.DayPercent, c.cfg.NightPercent = 100, 30
 	// Touch at 03:00 wakes it for 3 minutes.
 	st := c.Decide(at(3, 1), at(3, 3))
 	if st.Mode != Night || !st.Awake || st.Brightness != 30 {

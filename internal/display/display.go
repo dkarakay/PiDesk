@@ -37,21 +37,23 @@ type State struct {
 	Night      NightSetting `json:"night"`              // the night setting (for the ⋯ menu)
 	NightNow   bool         `json:"nightNow,omitempty"` // "night mode now" is on
 	Guest      bool         `json:"guest,omitempty"`    // guest mode: private pages hidden on every screen
+	Morning    bool         `json:"morning,omitempty"`  // morning hours: dim, and the dark theme
 }
 
 type Config struct {
-	Backlight    string // sysfs dir, e.g. /sys/class/backlight/10-0045 ("" = auto-detect)
-	DayPercent   int
-	NightPercent int
-	Hold         func() bool // true: keep normal brightness, no schedule (PiDesk closed, desktop in use)
-	ClockPercent int         // backlight for the night clock; 0 = screen off at night instead
-	OffFrom      Clock       // start of the off window (local time)
-	OffUntil     Clock
-	OffEnabled   bool
-	MorningUntil Clock // light theme but dimmed from sunrise until this time (00:00 = off)
-	WakeFor      time.Duration
-	Lat, Lon     float64
-	Location     *time.Location
+	Backlight      string // sysfs dir, e.g. /sys/class/backlight/10-0045 ("" = auto-detect)
+	DayPercent     int
+	NightPercent   int
+	Hold           func() bool // true: keep normal brightness, no schedule (PiDesk closed, desktop in use)
+	ClockPercent   int         // backlight for the night clock; 0 = screen off at night instead
+	OffFrom        Clock       // start of the off window (local time)
+	OffUntil       Clock
+	OffEnabled     bool
+	MorningUntil   Clock // dimmer from the end of the night until this time (00:00 = off)
+	MorningPercent int   // the morning brightness (0 = half the day's)
+	WakeFor        time.Duration
+	Lat, Lon       float64
+	Location       *time.Location
 }
 
 // Clock is a time of day.
@@ -78,6 +80,9 @@ type NightSetting struct {
 	Brightness int    `json:"brightness,omitempty"` // daytime %, from the ⋯ menu (evening: half of it)
 	// ClockBrightness is the night clock's %, from ⋯ → Display → Night brightness.
 	ClockBrightness int `json:"clockBrightness,omitempty"`
+	// MorningBrightness: % from the end of the night until MorningUntil (⋯ → Display → Morning).
+	MorningBrightness int    `json:"morningBrightness,omitempty"`
+	MorningUntil      string `json:"morningUntil,omitempty"` // shown in the menu; set in config.toml
 }
 
 // Night returns the current night setting.
@@ -88,7 +93,8 @@ func (c *Controller) Night() NightSetting {
 }
 
 func (c *Controller) nightLocked() NightSetting {
-	n := NightSetting{From: c.cfg.OffFrom.String(), Until: c.cfg.OffUntil.String(), Clock: c.cfg.ClockPercent > 0, Brightness: c.cfg.DayPercent, ClockBrightness: c.clockPercent}
+	n := NightSetting{From: c.cfg.OffFrom.String(), Until: c.cfg.OffUntil.String(), Clock: c.cfg.ClockPercent > 0, Brightness: c.cfg.DayPercent, ClockBrightness: c.clockPercent,
+		MorningBrightness: c.morningPercent(), MorningUntil: c.cfg.MorningUntil.String()}
 	if !c.cfg.OffEnabled {
 		n.Until = n.From
 	}
@@ -137,7 +143,10 @@ func (c *Controller) SetNight(n NightSetting) error {
 	c.quick = true
 	if n.Brightness >= 10 && n.Brightness <= 100 {
 		c.cfg.DayPercent = n.Brightness
-		c.cfg.NightPercent = max(25, n.Brightness/2)
+		c.cfg.NightPercent = evening(n.Brightness)
+	}
+	if n.MorningBrightness >= 1 && n.MorningBrightness <= 100 {
+		c.cfg.MorningPercent = n.MorningBrightness
 	}
 	if n.ClockBrightness >= 1 && n.ClockBrightness <= 100 {
 		c.clockPercent = n.ClockBrightness
@@ -238,20 +247,30 @@ func (c *Controller) Decide(t time.Time, awakeTill time.Time) State {
 	}
 	if !t.Before(rise) && t.Before(set) {
 		st.Mode, st.Brightness = Day, c.cfg.DayPercent
-		if m := t.Hour()*60 + t.Minute(); m < c.cfg.MorningUntil.minutes() {
-			st.Brightness = c.morningPercent() // early morning: light theme, but gentle
-		}
 	} else {
-		st.Mode, st.Brightness = Night, c.cfg.NightPercent
+		st.Mode, st.Brightness = Night, min(c.cfg.NightPercent, c.cfg.DayPercent)
+	}
+	// Morning: from the end of the night until MorningUntil, gentler
+	// (whether the sun is up yet or not).
+	if m := t.Hour()*60 + t.Minute(); m < c.cfg.MorningUntil.minutes() && (!c.cfg.OffEnabled || m >= c.cfg.OffUntil.minutes() || c.cfg.OffUntil.minutes() > c.cfg.MorningUntil.minutes()) {
+		st.Brightness = min(st.Brightness, c.morningPercent())
+		st.Morning = true
 	}
 	return st
 }
 
-// morningPercent is half the day brightness (at least 5%), never above
-// the evening level.
+// morningPercent is the morning brightness: as set, else half the day's
+// (at least 5%); never above the day's.
 func (c *Controller) morningPercent() int {
-	return min(c.cfg.DayPercent, c.cfg.NightPercent, max(5, c.cfg.DayPercent/2))
+	if c.cfg.MorningPercent > 0 {
+		return min(c.cfg.MorningPercent, c.cfg.DayPercent)
+	}
+	return min(c.cfg.DayPercent, max(5, c.cfg.DayPercent/2))
 }
+
+// evening is the brightness after sunset for a daytime brightness: half of
+// it, at least 25%, but never brighter than the day.
+func evening(day int) int { return min(day, max(25, day/2)) }
 
 // inWindow reports whether t's time of day is in [from, until), which may
 // wrap past midnight (e.g. 23:30–06:30).

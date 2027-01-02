@@ -46,7 +46,8 @@ function theme() {
   else if (cfg.theme !== "dark") {
     const now = Date.now() / 1000;
     dark = w?.sunrise ? !(now >= w.sunrise && now < w.sunset) : true;
-    if (display.mode === "day") dark = false;
+    if (display.mode === "day" && !display.morning) dark = false;
+    if (display.morning) dark = true;
   }
   document.documentElement.dataset.theme = dark ? "dark" : "light";
 }
